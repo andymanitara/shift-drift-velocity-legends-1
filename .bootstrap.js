@@ -77,7 +77,16 @@ function updateWranglerJsonc() {
 }
 
 function runSetupCommands() {
-    const commands = [];
+    const commands = [
+    "bun add @react-three/fiber@^8.15.0",
+    "bun add @react-three/drei@^9.100.0",
+    "bun add three@^0.160.0",
+    "bun add howler@^2.2.4",
+    "bun add canvas-confetti@^1.9.0",
+    "bun add @types/three@^0.160.0",
+    "bun add @types/howler@^2.2.11",
+    "bun add @types/canvas-confetti@^1.6.4"
+];
     
     if (commands.length === 0) {
         console.log('⊘ No setup commands to run');
