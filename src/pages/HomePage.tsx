@@ -1,148 +1,95 @@
-// Home page of the app, Currently a demo page for demonstration.
-// Please rewrite this file to implement your own logic. Do not replace or delete it, simply rewrite this HomePage.tsx file.
-import { useEffect } from 'react'
-import { Sparkles } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { ThemeToggle } from '@/components/ThemeToggle'
-import { Toaster, toast } from '@/components/ui/sonner'
-import { create } from 'zustand'
-import { useShallow } from 'zustand/react/shallow'
-import { AppLayout } from '@/components/layout/AppLayout'
-
-// Timer store: independent slice with a clear, minimal API, for demonstration
-type TimerState = {
-  isRunning: boolean;
-  elapsedMs: number;
-  start: () => void;
-  pause: () => void;
-  reset: () => void;
-  tick: (deltaMs: number) => void;
-}
-
-const useTimerStore = create<TimerState>((set) => ({
-  isRunning: false,
-  elapsedMs: 0,
-  start: () => set({ isRunning: true }),
-  pause: () => set({ isRunning: false }),
-  reset: () => set({ elapsedMs: 0, isRunning: false }),
-  tick: (deltaMs) => set((s) => ({ elapsedMs: s.elapsedMs + deltaMs })),
-}))
-
-// Counter store: separate slice to showcase multiple stores without coupling
-type CounterState = {
-  count: number;
-  inc: () => void;
-  reset: () => void;
-}
-
-const useCounterStore = create<CounterState>((set) => ({
-  count: 0,
-  inc: () => set((s) => ({ count: s.count + 1 })),
-  reset: () => set({ count: 0 }),
-}))
-
-function formatDuration(ms: number): string {
-  const total = Math.max(0, Math.floor(ms / 1000))
-  const m = Math.floor(total / 60)
-  const s = total % 60
-  return `${m}:${s.toString().padStart(2, '0')}`
-}
-
+import React from 'react';
+import { useGameStore } from '@/store/gameStore';
+import { RaceEngine } from '@/game/RaceEngine';
+import { AppLayout } from '@/components/layout/AppLayout';
+import { Button } from '@/components/ui/button';
+import { Trophy, Zap, Settings, Play } from 'lucide-react';
+import { ThemeToggle } from '@/components/ThemeToggle';
 export function HomePage() {
-  // Select only what is needed to avoid unnecessary re-renders
-  const { isRunning, elapsedMs } = useTimerStore(
-    useShallow((s) => ({ isRunning: s.isRunning, elapsedMs: s.elapsedMs })),
-  )
-  const start = useTimerStore((s) => s.start)
-  const pause = useTimerStore((s) => s.pause)
-  const resetTimer = useTimerStore((s) => s.reset)
-  const count = useCounterStore((s) => s.count)
-  const inc = useCounterStore((s) => s.inc)
-  const resetCount = useCounterStore((s) => s.reset)
-
-  // Drive the timer only while running; avoid update-depth issues with a scoped RAF
-  useEffect(() => {
-    if (!isRunning) return
-    let raf = 0
-    let last = performance.now()
-    const loop = () => {
-      const now = performance.now()
-      const delta = now - last
-      last = now
-      // Read store API directly to keep effect deps minimal and stable
-      useTimerStore.getState().tick(delta)
-      raf = requestAnimationFrame(loop)
-    }
-    raf = requestAnimationFrame(loop)
-    return () => cancelAnimationFrame(raf)
-  }, [isRunning])
-
-  const onPleaseWait = () => {
-    inc()
-    if (!isRunning) {
-      start()
-      toast.success('Building your app…', {
-        description: 'Hang tight, we\'re setting everything up.',
-      })
-    } else {
-      pause()
-      toast.info('Taking a short pause', {
-        description: 'We\'ll continue shortly.',
-      })
-    }
+  const gameState = useGameStore(s => s.gameState);
+  const startGame = useGameStore(s => s.startGame);
+  const resetToMenu = useGameStore(s => s.resetToMenu);
+  const lastRun = useGameStore(s => s.lastRun);
+  if (gameState === 'RACING') {
+    return <RaceEngine />;
   }
-
-  const formatted = formatDuration(elapsedMs)
-
   return (
-    <AppLayout>
-      <div className="min-h-screen flex flex-col items-center justify-center bg-background text-foreground p-4 overflow-hidden relative">
-        <ThemeToggle />
-        <div className="absolute inset-0 bg-gradient-rainbow opacity-10 dark:opacity-20 pointer-events-none" />
-        <div className="text-center space-y-8 relative z-10 animate-fade-in">
-          <div className="flex justify-center">
-            <div className="w-16 h-16 rounded-2xl bg-gradient-primary flex items-center justify-center shadow-primary floating">
-              <Sparkles className="w-8 h-8 text-white rotating" />
-            </div>
-          </div>
-          <h1 className="text-5xl md:text-7xl font-display font-bold text-balance leading-tight">
-            Creating your <span className="text-gradient">app</span>
+    <AppLayout container={false} className="bg-background h-screen overflow-hidden">
+      <div className="relative h-full flex flex-col items-center justify-between py-12 px-6">
+        <ThemeToggle className="absolute top-4 right-4" />
+        {/* Header */}
+        <div className="text-center space-y-2 z-10 mt-8">
+          <h1 className="text-5xl md:text-7xl font-display font-bold italic tracking-tighter text-transparent bg-clip-text bg-gradient-to-r from-neon-blue to-white drop-shadow-neon-blue">
+            VELOCITY
+            <br />
+            LEGENDS
           </h1>
-          <p className="text-lg md:text-xl text-muted-foreground max-w-xl mx-auto text-pretty">
-            Your application would be ready soon.
+          <p className="text-neon-pink font-mono tracking-widest text-sm md:text-base uppercase">
+            Underground Drag Racing
           </p>
-          <div className="flex justify-center gap-4">
-            <Button 
-              size="lg"
-              onClick={onPleaseWait}
-              className="btn-gradient px-8 py-4 text-lg font-semibold hover:-translate-y-0.5 transition-all duration-200"
-              aria-live="polite"
-            >
-              Please Wait
-            </Button>
-          </div>
-          <div className="flex items-center justify-center gap-6 text-sm text-muted-foreground">
-            <div>
-              Time elapsed: <span className="font-medium tabular-nums text-foreground">{formatted}</span>
-            </div>
-            <div>
-              Coins: <span className="font-medium tabular-nums text-foreground">{count}</span>
-            </div>
-          </div>
-          <div className="flex justify-center gap-2">
-            <Button variant="outline" size="sm" onClick={() => { resetTimer(); resetCount(); toast('Reset complete') }}>
-              Reset
-            </Button>
-            <Button variant="outline" size="sm" onClick={() => { inc(); toast('Coin added') }}>
-              Add Coin
-            </Button>
-          </div>
         </div>
-        <footer className="absolute bottom-8 text-center text-muted-foreground/80">
-          <p>Powered by Cloudflare</p>
-        </footer>
-        <Toaster richColors closeButton />
+        {/* Main Content Area (Car Display Placeholder) */}
+        <div className="flex-1 w-full flex items-center justify-center relative">
+            <div className="absolute inset-0 bg-gradient-to-b from-transparent via-neon-blue/5 to-transparent opacity-50 pointer-events-none" />
+            {/* Car Silhouette / Graphic */}
+            <div className="relative w-64 h-64 md:w-96 md:h-96 bg-black/50 rounded-full border border-white/10 flex items-center justify-center shadow-2xl shadow-neon-blue/20 backdrop-blur-sm animate-float">
+                <div className="text-center space-y-4">
+                    <div className="text-6xl">🏎️</div>
+                    <div className="text-muted-foreground font-mono text-xs">STREET CLASS D</div>
+                </div>
+            </div>
+        </div>
+        {/* Results Overlay (if finished) */}
+        {gameState === 'FINISHED' && lastRun && (
+            <div className="absolute inset-0 z-50 bg-black/80 backdrop-blur-md flex flex-col items-center justify-center p-6 animate-fade-in">
+                <h2 className="text-4xl font-display text-white mb-8 italic">RACE FINISHED</h2>
+                <div className="grid grid-cols-2 gap-8 w-full max-w-md mb-8">
+                    <div className="text-center">
+                        <div className="text-sm text-muted-foreground uppercase">Time</div>
+                        <div className="text-4xl font-mono text-neon-blue">{(lastRun.timeMs / 1000).toFixed(3)}s</div>
+                    </div>
+                    <div className="text-center">
+                        <div className="text-sm text-muted-foreground uppercase">Top Speed</div>
+                        <div className="text-4xl font-mono text-white">{Math.floor(lastRun.maxSpeed * 3.6)} <span className="text-sm">KM/H</span></div>
+                    </div>
+                </div>
+                <div className="flex gap-4 w-full max-w-md">
+                    <Button onClick={resetToMenu} variant="outline" className="flex-1 h-14 border-white/20 text-white hover:bg-white/10">
+                        GARAGE
+                    </Button>
+                    <Button onClick={startGame} className="flex-1 h-14 btn-neon">
+                        RETRY
+                    </Button>
+                </div>
+            </div>
+        )}
+        {/* Footer Controls */}
+        <div className="w-full max-w-md space-y-4 z-10 mb-8">
+            {gameState === 'MENU' && (
+                <Button 
+                    onClick={startGame}
+                    className="w-full h-16 text-xl btn-neon group"
+                >
+                    <Play className="mr-2 w-6 h-6 fill-current group-hover:scale-110 transition-transform" />
+                    QUICK RACE
+                </Button>
+            )}
+            <div className="grid grid-cols-3 gap-4">
+                <Button variant="ghost" className="flex flex-col items-center gap-1 h-auto py-4 hover:bg-white/5 text-muted-foreground hover:text-neon-blue transition-colors">
+                    <Trophy className="w-6 h-6" />
+                    <span className="text-[10px] uppercase tracking-wider">Rank</span>
+                </Button>
+                <Button variant="ghost" className="flex flex-col items-center gap-1 h-auto py-4 hover:bg-white/5 text-muted-foreground hover:text-neon-pink transition-colors">
+                    <Zap className="w-6 h-6" />
+                    <span className="text-[10px] uppercase tracking-wider">Tune</span>
+                </Button>
+                <Button variant="ghost" className="flex flex-col items-center gap-1 h-auto py-4 hover:bg-white/5 text-muted-foreground hover:text-white transition-colors">
+                    <Settings className="w-6 h-6" />
+                    <span className="text-[10px] uppercase tracking-wider">Settings</span>
+                </Button>
+            </div>
+        </div>
       </div>
     </AppLayout>
-  )
+  );
 }

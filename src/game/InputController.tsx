@@ -1,24 +1,13 @@
 import React, { useEffect, useRef } from 'react';
 import { PhysicsEngine } from './Physics';
-import { useGameStore } from '@/store/gameStore';
 interface InputControllerProps {
   physics: React.MutableRefObject<PhysicsEngine>;
 }
 export function InputController({ physics }: InputControllerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const isHapticsEnabled = useGameStore(s => s.isHapticsEnabled);
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
-    const vibrate = (pattern: number | number[]) => {
-      if (isHapticsEnabled && typeof navigator !== 'undefined' && navigator.vibrate) {
-        try {
-          navigator.vibrate(pattern);
-        } catch (e) {
-          // Ignore vibration errors
-        }
-      }
-    };
     const handleStart = (e: TouchEvent | MouseEvent) => {
       e.preventDefault(); // Prevent scroll/zoom
       let isGas = false;
@@ -34,6 +23,11 @@ export function InputController({ physics }: InputControllerProps) {
           // Gas Zone: Bottom Right Quadrant
           if (x > w * 0.5 && y > h * 0.6) {
             isGas = true;
+          } else {
+            // Shift Zone: Anywhere else (on tap start)
+            // We only trigger shift on new touches in this zone
+            // But for simplicity in this loop, we might trigger multiple times if not careful.
+            // Better: Handle 'touchstart' specifically for shift
           }
         }
       } else {
@@ -48,12 +42,14 @@ export function InputController({ physics }: InputControllerProps) {
       }
       if (isGas) {
         physics.current.setThrottle(true);
-        vibrate(20); // Light vibration for gas press
       }
     };
     const handleEnd = (e: TouchEvent | MouseEvent) => {
       e.preventDefault();
       // If no touches remain in gas zone, release throttle
+      // Simplified for MVP: If any touch ends, re-eval or just release if it was the gas finger
+      // Robust way: Track touch IDs.
+      // MVP Way: Check if ANY remaining touch is in gas zone.
       let gasHeld = false;
       if (e instanceof TouchEvent) {
         const w = window.innerWidth;
@@ -71,6 +67,7 @@ export function InputController({ physics }: InputControllerProps) {
     };
     // Separate handler for Shift to ensure it's a "Tap"
     const handleTap = (e: TouchEvent | MouseEvent) => {
+        // e.preventDefault(); // Already handled
         const x = (e instanceof TouchEvent) ? e.changedTouches[0].clientX : e.clientX;
         const y = (e instanceof TouchEvent) ? e.changedTouches[0].clientY : e.clientY;
         const w = window.innerWidth;
@@ -78,7 +75,6 @@ export function InputController({ physics }: InputControllerProps) {
         // If NOT in gas zone, it's a shift
         if (!(x > w * 0.5 && y > h * 0.6)) {
             physics.current.shift();
-            vibrate(40); // Stronger vibration for shift
         }
     };
     container.addEventListener('touchstart', handleStart, { passive: false });
@@ -96,10 +92,10 @@ export function InputController({ physics }: InputControllerProps) {
       container.removeEventListener('mouseup', handleEnd);
       container.removeEventListener('mousedown', handleTap);
     };
-  }, [physics, isHapticsEnabled]);
+  }, [physics]);
   return (
-    <div
-      ref={containerRef}
+    <div 
+      ref={containerRef} 
       className="absolute inset-0 z-30 cursor-crosshair"
       style={{ touchAction: 'none' }}
     />
