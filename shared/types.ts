@@ -26,6 +26,7 @@ export interface UserProfile extends User {
   houseTier: number; // 1 = Starter, 2 = Upgraded, 3 = Elite
   dailyRank?: number;
   weeklyRank?: number;
+  tutorialCompleted: boolean;
 }
 // Telemetry for Ghost Replays
 export interface TelemetryPoint {
@@ -46,7 +47,7 @@ export interface RaceSubmission {
     perfectShifts: number;
     maxSpeed: number;
   };
-  mode?: 'QUICK' | 'DAILY' | 'RANKED';
+  mode?: 'QUICK' | 'DAILY' | 'RANKED' | 'TUTORIAL';
 }
 // Leaderboard
 export interface LeaderboardEntry {

@@ -4,8 +4,8 @@ import type { UserProfile, LeaderboardEntry, GhostData, RaceSubmission, Trophy }
 const TROPHIES: Record<string, Omit<Trophy, 'dateEarned'>> = {
   'first_win': { id: 'first_win', name: 'Rookie Win', description: 'Complete your first race', icon: '🏁', condition: 'Finish 1 race' },
   'sub_10': { id: 'sub_10', name: 'Speed Demon', description: 'Finish in under 10 seconds', icon: '⚡', condition: 'Time < 10s' },
-  'perfect_run': { id: 'perfect_run', name: 'Perfectionist', description: 'Hit 5 perfect shifts in one race', icon: '��', condition: '5+ Perfect Shifts' },
-  'veteran': { id: 'veteran', name: 'Veteran', description: 'Complete 10 races', icon: '🎖️', condition: '10 Races' },
+  'perfect_run': { id: 'perfect_run', name: 'Perfectionist', description: 'Hit 5 perfect shifts in one race', icon: '💎', condition: '5+ Perfect Shifts' },
+  'veteran': { id: 'veteran', name: 'Veteran', description: 'Complete 10 races', icon: '🎖���', condition: '10 Races' },
   'daily_warrior': { id: 'daily_warrior', name: 'Daily Warrior', description: 'Complete a Daily Challenge', icon: '📅', condition: 'Finish Daily Mode' }
 };
 // USER ENTITY
@@ -20,17 +20,30 @@ export class UserEntity extends IndexedEntity<UserProfile> {
     currency: 0,
     unlockedCars: ['default'],
     trophies: [],
-    houseTier: 1
+    houseTier: 1,
+    tutorialCompleted: false
   };
   async updateStats(result: RaceSubmission): Promise<UserProfile> {
     return this.mutate(state => {
+      // Handle Tutorial Mode
+      if (result.mode === 'TUTORIAL') {
+        // Only mark complete if they actually finished (which is implied by calling this, but check grade)
+        const passed = result.grade !== null; 
+        return {
+          ...state,
+          tutorialCompleted: state.tutorialCompleted || passed,
+          // Give a small starter bonus if first time
+          currency: state.tutorialCompleted ? state.currency : state.currency + 500
+        };
+      }
       const isNewBest = result.timeMs < state.bestTime;
       // Simple currency logic: 100 for finish, +500 for new best, +200 for daily
       let earned = 100;
       if (isNewBest && state.bestTime !== Infinity) earned += 500;
       if (result.mode === 'DAILY') earned += 200;
       const newTotalRaces = state.totalRaces + 1;
-      const newTrophies = [...state.trophies];
+      // Fix: Ensure trophies array exists before spreading
+      const newTrophies = [...(state.trophies ?? [])];
       // Check Trophies
       const addTrophy = (id: string) => {
         if (!newTrophies.find(t => t.id === id)) {

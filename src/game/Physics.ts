@@ -1,6 +1,6 @@
 /**
  * Deterministic Physics Engine for Drag Racing
- * 
+ *
  * Logic:
  * - RPM driven by throttle (gas)
  * - Speed driven by RPM * Gear Ratio
@@ -36,10 +36,15 @@ export interface PhysicsState {
   perfectShifts: number;
   badShifts: number;
 }
+export interface PhysicsModifiers {
+  gearWindowScale: number; // 1.0 = normal, <1.0 = harder
+}
 export class PhysicsEngine {
   state: PhysicsState;
+  modifiers: PhysicsModifiers;
   constructor() {
     this.state = this.getInitialState();
+    this.modifiers = { gearWindowScale: 1.0 };
   }
   getInitialState(): PhysicsState {
     return {
@@ -60,17 +65,26 @@ export class PhysicsEngine {
   reset() {
     this.state = this.getInitialState();
   }
+  setModifiers(mods: Partial<PhysicsModifiers>) {
+    this.modifiers = { ...this.modifiers, ...mods };
+  }
   setThrottle(isPressed: boolean) {
     this.state.throttle = isPressed;
   }
   shift() {
     if (this.state.finished || this.state.isShifting) return;
     const now = performance.now();
+    // Calculate dynamic window based on modifiers
+    // We shrink the window around its center
+    const baseCenter = (PHYSICS_CONSTANTS.PERFECT_WINDOW_MIN + PHYSICS_CONSTANTS.PERFECT_WINDOW_MAX) / 2;
+    const baseWidth = PHYSICS_CONSTANTS.PERFECT_WINDOW_MAX - PHYSICS_CONSTANTS.PERFECT_WINDOW_MIN;
+    const scaledWidth = baseWidth * this.modifiers.gearWindowScale;
+    const minRPM = baseCenter - (scaledWidth / 2);
+    const maxRPM = baseCenter + (scaledWidth / 2);
     // Check shift quality
-    if (this.state.rpm >= PHYSICS_CONSTANTS.PERFECT_WINDOW_MIN && 
-        this.state.rpm <= PHYSICS_CONSTANTS.PERFECT_WINDOW_MAX) {
+    if (this.state.rpm >= minRPM && this.state.rpm <= maxRPM) {
       this.state.perfectShifts++;
-    } else if (this.state.rpm < PHYSICS_CONSTANTS.PERFECT_WINDOW_MIN && this.state.gear > 0) {
+    } else if (this.state.rpm < minRPM && this.state.gear > 0) {
       this.state.badShifts++;
     }
     // Start shift sequence

@@ -1,11 +1,12 @@
 import React, { useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { Play, Trophy, Settings, Volume2, VolumeX, User, Calendar, Home } from 'lucide-react';
+import { Play, Trophy, Settings, Volume2, VolumeX, User, Calendar, Home, Lock, CloudRain, Sun, Zap } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { useGameStore } from '@/store/gameStore';
 import { useUserStore } from '@/store/userStore';
 import { audioManager } from '@/game/AudioManager';
+import { toast } from 'sonner';
 export function GarageView() {
   const startCountdown = useGameStore(s => s.startCountdown);
   const setGameState = useGameStore(s => s.setGameState);
@@ -14,6 +15,7 @@ export function GarageView() {
   const toggleAudio = useGameStore(s => s.toggleAudio);
   const user = useUserStore(s => s.user);
   const isLoading = useUserStore(s => s.isLoading);
+  const dailyConfig = useUserStore(s => s.dailyConfig);
   const fetchDailyConfig = useUserStore(s => s.fetchDailyConfig);
   useEffect(() => {
     fetchDailyConfig();
@@ -24,6 +26,10 @@ export function GarageView() {
     startCountdown();
   };
   const handleDaily = async () => {
+    if (!user?.tutorialCompleted) {
+      toast.error("Complete the Tutorial first!");
+      return;
+    }
     setGameMode('DAILY');
     await audioManager.resumeContext();
     startCountdown();
@@ -32,6 +38,7 @@ export function GarageView() {
     toggleAudio();
     audioManager.toggleMute();
   };
+  const isTutorialComplete = user?.tutorialCompleted ?? false;
   return (
     <div className="min-h-screen bg-background flex flex-col relative overflow-hidden">
       {/* Background Ambience */}
@@ -65,7 +72,7 @@ export function GarageView() {
       {/* Main Content */}
       <main className="flex-1 flex flex-col items-center justify-center relative z-10 px-4">
         {/* Car Visual */}
-        <motion.div 
+        <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6 }}
@@ -78,7 +85,7 @@ export function GarageView() {
           </div>
         </motion.div>
         {/* Stats */}
-        <motion.div 
+        <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ delay: 0.3, duration: 0.6 }}
@@ -88,8 +95,8 @@ export function GarageView() {
             <div className="flex justify-between text-xs uppercase tracking-wider text-muted-foreground">
               <span>Best Time</span>
               <span className="text-white font-mono">
-                {user?.bestTime && user.bestTime !== Infinity 
-                  ? `${(user.bestTime / 1000).toFixed(3)}s` 
+                {user?.bestTime && user.bestTime !== Infinity
+                  ? `${(user.bestTime / 1000).toFixed(3)}s`
                   : '--'}
               </span>
             </div>
@@ -99,12 +106,12 @@ export function GarageView() {
       </main>
       {/* Footer Actions */}
       <footer className="p-6 pb-8 z-10 space-y-3 max-w-md mx-auto w-full">
-        <motion.div 
+        <motion.div
           initial={{ y: 50, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
           transition={{ delay: 0.4 }}
         >
-          <Button 
+          <Button
             onClick={handleStart}
             className="w-full h-14 text-lg font-display italic uppercase tracking-wider btn-neon group"
           >
@@ -112,27 +119,42 @@ export function GarageView() {
             Quick Race
           </Button>
         </motion.div>
-        <motion.div 
+        <motion.div
           initial={{ y: 50, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
           transition={{ delay: 0.5 }}
           className="grid grid-cols-2 gap-3"
         >
-          <Button 
+          <Button
             onClick={() => setGameState('LEADERBOARD')}
-            variant="outline" 
+            variant="outline"
             className="h-12 border-white/10 bg-white/5 hover:bg-white/10 text-muted-foreground"
           >
             <Trophy className="mr-2 w-4 h-4" />
             Rankings
           </Button>
-          <Button 
+          <Button
             onClick={handleDaily}
-            variant="outline" 
-            className="h-12 border-neon-pink/20 bg-neon-pink/5 hover:bg-neon-pink/10 text-neon-pink"
+            variant="outline"
+            className={`h-12 border-neon-pink/20 bg-neon-pink/5 hover:bg-neon-pink/10 text-neon-pink relative overflow-hidden ${!isTutorialComplete ? 'opacity-50 cursor-not-allowed' : ''}`}
           >
-            <Calendar className="mr-2 w-4 h-4" />
-            Daily Run
+            {!isTutorialComplete && (
+              <div className="absolute inset-0 bg-black/60 flex items-center justify-center z-20">
+                <Lock className="w-4 h-4 text-white" />
+              </div>
+            )}
+            <div className="flex items-center">
+              <Calendar className="mr-2 w-4 h-4" />
+              <div className="flex flex-col items-start leading-none">
+                <span className="text-xs font-bold">DAILY RUN</span>
+                {dailyConfig && (
+                  <span className="text-[10px] opacity-70 flex items-center gap-1 mt-0.5">
+                    {dailyConfig.weather === 'RAIN' ? <CloudRain className="w-3 h-3" /> : <Sun className="w-3 h-3" />}
+                    {dailyConfig.gearWindowMod < 1.0 ? 'HARD' : 'NORMAL'}
+                  </span>
+                )}
+              </div>
+            </div>
           </Button>
         </motion.div>
       </footer>

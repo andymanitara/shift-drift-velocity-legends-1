@@ -5,6 +5,7 @@ import { InputController } from './InputController';
 import { HUD } from '@/components/ui/HUD';
 import { TutorialOverlay } from '@/components/game/TutorialOverlay';
 import { useGameStore } from '@/store/gameStore';
+import { useUserStore } from '@/store/userStore';
 import { audioManager } from './AudioManager';
 import type { RunTelemetry } from '@shared/types';
 export function RaceEngine() {
@@ -20,11 +21,19 @@ export function RaceEngine() {
   const tutorialStep = useGameStore(s => s.tutorialStep);
   const setTutorialStep = useGameStore(s => s.setTutorialStep);
   const setGameState = useGameStore(s => s.setGameState);
+  // Daily Config
+  const dailyConfig = useUserStore(s => s.dailyConfig);
   const [countdown, setCountdown] = useState<number | null>(null);
   const [launchEnabled, setLaunchEnabled] = useState(false);
   // Audio & Countdown Logic
   useEffect(() => {
     audioManager.startEngine();
+    // Apply Daily Modifiers
+    if (gameMode === 'DAILY' && dailyConfig) {
+      physicsRef.current.setModifiers({ gearWindowScale: dailyConfig.gearWindowMod });
+    } else {
+      physicsRef.current.setModifiers({ gearWindowScale: 1.0 });
+    }
     // STANDARD RACE START
     if (gameState === 'COUNTDOWN' && gameMode !== 'TUTORIAL') {
       physicsRef.current.reset();
@@ -62,7 +71,7 @@ export function RaceEngine() {
     return () => {
       audioManager.stopEngine();
     };
-  }, [gameState, gameMode, setGameState, tutorialStep]);
+  }, [gameState, gameMode, setGameState, tutorialStep, dailyConfig]);
   // Tutorial Specific Countdown Trigger
   useEffect(() => {
     if (gameMode === 'TUTORIAL' && tutorialStep === 2) {

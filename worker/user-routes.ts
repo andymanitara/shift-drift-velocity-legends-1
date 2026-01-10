@@ -16,7 +16,8 @@ export function userRoutes(app: Hono<{ Bindings: Env }>) {
       currency: 0,
       unlockedCars: ['default'],
       trophies: [],
-      houseTier: 1
+      houseTier: 1,
+      tutorialCompleted: false
     });
     return ok(c, user);
   });
@@ -65,7 +66,15 @@ export function userRoutes(app: Hono<{ Bindings: Env }>) {
     if (!body.userId || !body.timeMs || !body.telemetry) {
       return bad(c, 'Invalid submission data');
     }
-    // ANTI-CHEAT VALIDATION
+    const userEntity = new UserEntity(c.env, body.userId);
+    if (!await userEntity.exists()) return notFound(c, 'User not found');
+    // --- TUTORIAL MODE HANDLING ---
+    if (body.mode === 'TUTORIAL') {
+      // Skip anti-cheat and leaderboards for tutorial
+      const updatedUser = await userEntity.updateStats(body);
+      return ok(c, { user: updatedUser, ghostId: null });
+    }
+    // --- ANTI-CHEAT VALIDATION (Competitive Modes) ---
     if (body.timeMs < 4000) {
         return bad(c, 'Validation failed: Time impossible');
     }
@@ -80,8 +89,6 @@ export function userRoutes(app: Hono<{ Bindings: Env }>) {
         return bad(c, 'Validation failed: Timestamp mismatch');
     }
     // 1. Update User Stats
-    const userEntity = new UserEntity(c.env, body.userId);
-    if (!await userEntity.exists()) return notFound(c, 'User not found');
     const updatedUser = await userEntity.updateStats(body);
     // 2. Save Ghost
     const ghostId = crypto.randomUUID();

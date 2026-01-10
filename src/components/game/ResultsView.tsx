@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { RotateCcw, Home, Share2, Award, Loader2 } from 'lucide-react';
+import { RotateCcw, Home, Share2, Award, Loader2, CheckCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { useGameStore } from '@/store/gameStore';
@@ -28,13 +28,13 @@ export function ResultsView() {
           perfectShifts: lastRun.perfectShifts,
           maxSpeed: lastRun.maxSpeed
         },
-        mode: gameMode
+        mode: gameMode // Now compatible with updated RaceSubmission type
       });
     }
   }, [lastRun, user, hasSubmitted, submitRace, gameMode]);
   // Confetti Effect on Win
   useEffect(() => {
-    if (lastRun && (lastRun.grade === 'S' || lastRun.grade === 'A')) {
+    if (lastRun && (lastRun.grade === 'S' || lastRun.grade === 'A' || gameMode === 'TUTORIAL')) {
       const duration = 3000;
       const end = Date.now() + duration;
       const frame = () => {
@@ -58,7 +58,7 @@ export function ResultsView() {
       };
       frame();
     }
-  }, [lastRun]);
+  }, [lastRun, gameMode]);
   if (!lastRun) return null;
   // Transform telemetry for chart
   const chartData = lastRun.telemetry.map(p => ({
@@ -66,11 +66,12 @@ export function ResultsView() {
     rpm: p.rpm
   }));
   const isWin = lastRun.grade === 'S' || lastRun.grade === 'A';
+  const isTutorial = gameMode === 'TUTORIAL';
   return (
     <div className="min-h-screen bg-background flex flex-col items-center justify-center p-6 relative overflow-hidden">
       {/* Background Effects */}
       <div className="absolute inset-0 bg-gradient-to-b from-black via-background to-background z-0" />
-      <div className={`absolute top-0 left-0 right-0 h-1/2 opacity-20 blur-3xl ${isWin ? 'bg-neon-blue' : 'bg-neon-pink'}`} />
+      <div className={`absolute top-0 left-0 right-0 h-1/2 opacity-20 blur-3xl ${isWin || isTutorial ? 'bg-neon-blue' : 'bg-neon-pink'}`} />
       <motion.div
         initial={{ scale: 0.9, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
@@ -84,15 +85,22 @@ export function ResultsView() {
             transition={{ delay: 0.2 }}
             className="text-sm font-mono text-muted-foreground uppercase tracking-[0.2em]"
           >
-            {gameMode === 'DAILY' ? 'Daily Challenge' : 'Race Complete'}
+            {isTutorial ? 'TRAINING COMPLETE' : (gameMode === 'DAILY' ? 'Daily Challenge' : 'Race Complete')}
           </motion.div>
           <motion.div
             initial={{ scale: 0.5, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
             transition={{ type: "spring", bounce: 0.5, delay: 0.3 }}
-            className={`text-8xl font-display font-bold italic ${isWin ? 'text-neon-blue drop-shadow-neon-blue' : 'text-white'}`}
+            className={`text-8xl font-display font-bold italic ${isWin || isTutorial ? 'text-neon-blue drop-shadow-neon-blue' : 'text-white'}`}
           >
-            {lastRun.grade || 'B'}
+            {isTutorial ? (
+              <div className="flex flex-col items-center">
+                <CheckCircle className="w-24 h-24 text-neon-blue mb-2" />
+                <span className="text-4xl">PASSED</span>
+              </div>
+            ) : (
+              lastRun.grade || 'B'
+            )}
           </motion.div>
         </div>
         {/* Main Stats Card */}
@@ -127,7 +135,7 @@ export function ResultsView() {
               </div>
             ) : (
               <div className="text-xs text-green-500 font-mono">
-                RESULT SAVED • +{gameMode === 'DAILY' ? '200' : '100'} CR
+                {isTutorial ? 'LICENSE ACQUIRED • +500 CR' : `RESULT SAVED • +${gameMode === 'DAILY' ? '200' : '100'} CR`}
               </div>
             )}
           </div>
@@ -139,7 +147,7 @@ export function ResultsView() {
                 <Line
                   type="monotone"
                   dataKey="rpm"
-                  stroke={isWin ? "#00F0FF" : "#FF003C"}
+                  stroke={isWin || isTutorial ? "#00F0FF" : "#FF003C"}
                   strokeWidth={2}
                   dot={false}
                 />
@@ -149,20 +157,29 @@ export function ResultsView() {
         </Card>
         {/* Actions */}
         <div className="space-y-3">
-          <Button onClick={startCountdown} className="w-full h-14 text-lg font-display italic uppercase btn-neon">
-            <RotateCcw className="mr-2 w-5 h-5" />
-            Race Again
-          </Button>
-          <div className="grid grid-cols-2 gap-3">
-            <Button onClick={resetToMenu} variant="outline" className="h-12 border-white/10 bg-white/5 hover:bg-white/10 text-white">
-              <Home className="mr-2 w-4 h-4" />
-              Garage
+          {isTutorial ? (
+            <Button onClick={resetToMenu} className="w-full h-14 text-lg font-display italic uppercase btn-neon">
+              <Home className="mr-2 w-5 h-5" />
+              Enter Garage
             </Button>
-            <Button variant="outline" className="h-12 border-white/10 bg-white/5 hover:bg-white/10 text-white">
-              <Share2 className="mr-2 w-4 h-4" />
-              Share
-            </Button>
-          </div>
+          ) : (
+            <>
+              <Button onClick={startCountdown} className="w-full h-14 text-lg font-display italic uppercase btn-neon">
+                <RotateCcw className="mr-2 w-5 h-5" />
+                Race Again
+              </Button>
+              <div className="grid grid-cols-2 gap-3">
+                <Button onClick={resetToMenu} variant="outline" className="h-12 border-white/10 bg-white/5 hover:bg-white/10 text-white">
+                  <Home className="mr-2 w-4 h-4" />
+                  Garage
+                </Button>
+                <Button variant="outline" className="h-12 border-white/10 bg-white/5 hover:bg-white/10 text-white">
+                  <Share2 className="mr-2 w-4 h-4" />
+                  Share
+                </Button>
+              </div>
+            </>
+          )}
         </div>
       </motion.div>
     </div>
