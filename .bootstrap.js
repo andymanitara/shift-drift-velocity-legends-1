@@ -92,7 +92,8 @@ function runSetupCommands() {
     "bun add -D @types/canvas-confetti @types/howler",
     "bun add date-fns",
     "bun add @radix-ui/react-switch",
-    "bun add lucide-react"
+    "bun add lucide-react",
+    "bun add clsx tailwind-merge"
 ];
     
     if (commands.length === 0) {
