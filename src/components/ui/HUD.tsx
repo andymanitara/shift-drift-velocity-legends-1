@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { PhysicsEngine, PHYSICS_CONSTANTS } from '@/game/Physics';
+import { useGameStore } from '@/store/gameStore';
 interface HUDProps {
   physics: React.MutableRefObject<PhysicsEngine>;
 }
@@ -10,6 +11,12 @@ export function HUD({ physics }: HUDProps) {
   const gearTextRef = useRef<HTMLDivElement>(null);
   const distTextRef = useRef<HTMLDivElement>(null);
   const shiftLightRef = useRef<HTMLDivElement>(null);
+  const feedbackRef = useRef<HTMLDivElement>(null);
+  const launchZoneRef = useRef<HTMLDivElement>(null);
+  // We use a ref to track the last feedback ID to avoid re-triggering animations unnecessarily
+  const lastFeedbackIdRef = useRef<number>(0);
+  // Access game state for conditional rendering (Launch Zone)
+  const gameState = useGameStore(s => s.gameState);
   useEffect(() => {
     let rafId: number;
     const update = () => {
@@ -44,15 +51,42 @@ export function HUD({ physics }: HUDProps) {
             shiftLightRef.current.style.opacity = '0';
         }
       }
+      // Feedback System
+      if (state.feedback && state.feedback.id > lastFeedbackIdRef.current) {
+        lastFeedbackIdRef.current = state.feedback.id;
+        if (feedbackRef.current) {
+            feedbackRef.current.innerText = state.feedback.text;
+            feedbackRef.current.className = `absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 text-4xl font-display font-bold italic tracking-wider drop-shadow-lg transition-all duration-500 scale-150 opacity-100 ${
+                state.feedback.type === 'positive' ? 'text-neon-blue' :
+                state.feedback.type === 'negative' ? 'text-red-500' : 'text-yellow-500'
+            }`;
+            // Reset animation after delay
+            setTimeout(() => {
+                if (feedbackRef.current) {
+                    feedbackRef.current.className = "absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 text-4xl font-display font-bold italic tracking-wider drop-shadow-lg transition-all duration-500 scale-100 opacity-0";
+                }
+            }, 1000);
+        }
+      }
       rafId = requestAnimationFrame(update);
     };
     rafId = requestAnimationFrame(update);
     return () => cancelAnimationFrame(rafId);
   }, [physics]);
+  // Toggle Launch Zone visibility based on game state
+  useEffect(() => {
+    if (launchZoneRef.current) {
+        launchZoneRef.current.style.opacity = gameState === 'COUNTDOWN' ? '1' : '0';
+    }
+  }, [gameState]);
   return (
     <div className="absolute inset-0 pointer-events-none select-none z-20 overflow-hidden">
       {/* Shift Light Overlay */}
       <div ref={shiftLightRef} className="absolute inset-0 bg-green-500 transition-opacity duration-75 opacity-0" />
+      {/* Dynamic Feedback Text */}
+      <div ref={feedbackRef} className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 text-4xl font-display font-bold italic tracking-wider drop-shadow-lg opacity-0 pointer-events-none whitespace-nowrap">
+        READY
+      </div>
       {/* Top Info */}
       <div className="absolute top-0 left-0 right-0 flex justify-between px-4 pt-safe mt-4">
         <div className="flex flex-col">
@@ -78,24 +112,36 @@ export function HUD({ physics }: HUDProps) {
       </div>
       {/* RPM Bar (Right Edge) */}
       <div className="absolute right-0 top-0 bottom-0 w-4 bg-black/80 border-l border-white/10">
-        {/* Perfect Zone Marker */}
-        <div 
+        {/* Launch Zone Marker (Blue) - Only visible during countdown */}
+        <div
+            ref={launchZoneRef}
+            className="absolute w-full bg-blue-500/50 transition-opacity duration-300"
+            style={{
+                bottom: `${(PHYSICS_CONSTANTS.LAUNCH_WINDOW_MIN / PHYSICS_CONSTANTS.MAX_RPM) * 100}%`,
+                height: `${((PHYSICS_CONSTANTS.LAUNCH_WINDOW_MAX - PHYSICS_CONSTANTS.LAUNCH_WINDOW_MIN) / PHYSICS_CONSTANTS.MAX_RPM) * 100}%`,
+                opacity: 0
+            }}
+        >
+            <span className="absolute right-6 top-1/2 -translate-y-1/2 text-[8px] text-blue-400 font-bold whitespace-nowrap tracking-widest">LAUNCH</span>
+        </div>
+        {/* Perfect Zone Marker (Green) */}
+        <div
             className="absolute w-full bg-green-900/50"
-            style={{ 
+            style={{
                 bottom: `${(PHYSICS_CONSTANTS.PERFECT_WINDOW_MIN / PHYSICS_CONSTANTS.MAX_RPM) * 100}%`,
                 height: `${((PHYSICS_CONSTANTS.PERFECT_WINDOW_MAX - PHYSICS_CONSTANTS.PERFECT_WINDOW_MIN) / PHYSICS_CONSTANTS.MAX_RPM) * 100}%`
-            }} 
+            }}
         />
-        {/* Redline Marker */}
-        <div 
+        {/* Redline Marker (Red) */}
+        <div
             className="absolute w-full bg-red-900/50 top-0"
-            style={{ 
+            style={{
                 height: `${((PHYSICS_CONSTANTS.MAX_RPM - PHYSICS_CONSTANTS.REDLINE_RPM) / PHYSICS_CONSTANTS.MAX_RPM) * 100}%`
-            }} 
+            }}
         />
         {/* The Bar */}
-        <div 
-            ref={rpmBarRef} 
+        <div
+            ref={rpmBarRef}
             className="absolute bottom-0 left-0 right-0 bg-white transition-all duration-75 ease-linear"
             style={{ height: '0%' }}
         />

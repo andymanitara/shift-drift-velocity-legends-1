@@ -59,9 +59,6 @@ export function RaceEngine() {
           gCar = await loadImage(ghostCarStyle.svg);
         }
         // Load Track Texture
-        // We need a canvas context to create a pattern, but we can't get it easily here without the ref.
-        // We'll handle pattern creation in the render loop or a separate effect if canvas is ready.
-        // For now, just ensuring images are cached.
         if (isMounted) {
           assetsRef.current.playerCar = pCar;
           assetsRef.current.ghostCar = gCar;
@@ -234,11 +231,6 @@ export function RaceEngine() {
       // Clear & Background
       if (assetsRef.current.trackPattern) {
         ctx.fillStyle = assetsRef.current.trackPattern;
-        // We need to transform the pattern to simulate scrolling
-        // But createPattern doesn't support offset easily without setTransform on the context
-        // Simpler approach: Draw a big rect and translate context? 
-        // Or just fillRect. The noise texture is seamless.
-        // To make it look like it's moving, we can translate the context before filling.
       } else {
         ctx.fillStyle = '#1a1a1a'; // Fallback Asphalt
       }
