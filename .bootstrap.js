@@ -91,7 +91,8 @@ function runSetupCommands() {
     "bun add @types/canvas-confetti",
     "bun add -D @types/canvas-confetti @types/howler",
     "bun add date-fns",
-    "bun add @radix-ui/react-switch"
+    "bun add @radix-ui/react-switch",
+    "bun add lucide-react"
 ];
     
     if (commands.length === 0) {
