@@ -8,6 +8,7 @@ import { audioManager } from '@/game/AudioManager';
 export function SplashView() {
   const [isEntering, setIsEntering] = useState(false);
   const initAuth = useUserStore(s => s.initAuth);
+  const user = useUserStore(s => s.user);
   const setGameState = useGameStore(s => s.setGameState);
   const setGameMode = useGameStore(s => s.setGameMode);
   const handleEnter = async () => {
@@ -17,7 +18,11 @@ export function SplashView() {
     audioManager.playSfx('start');
     // Initialize Auth (Guest)
     await initAuth();
-    // Check user state
+    // We need to check the user state AFTER initAuth resolves
+    // Since we can't easily access the updated store state immediately in the same closure 
+    // without a ref or subscription, we'll rely on the fact that initAuth sets the user in the store.
+    // However, for safety, we can check the localStorage or just wait a tick.
+    // Better: useUserStore.getState().user
     const currentUser = useUserStore.getState().user;
     setTimeout(() => {
       if (currentUser && currentUser.totalRaces === 0) {
@@ -25,7 +30,7 @@ export function SplashView() {
         setGameMode('TUTORIAL');
         setGameState('RACING'); // Tutorial starts directly in engine
       } else {
-        // Returning User -> Home (MENU)
+        // Returning User -> Garage
         setGameState('MENU');
       }
     }, 1500); // Fake loading for dramatic effect
@@ -44,14 +49,14 @@ export function SplashView() {
       >
         {/* Logo / Title */}
         <div className="text-center space-y-2">
-          <motion.h1
+          <motion.h1 
             className="text-6xl md:text-8xl font-display font-bold italic text-transparent bg-clip-text bg-gradient-to-r from-neon-blue to-white drop-shadow-[0_0_25px_rgba(0,240,255,0.5)]"
             animate={{ textShadow: ["0 0 20px #00F0FF", "0 0 40px #00F0FF", "0 0 20px #00F0FF"] }}
             transition={{ duration: 2, repeat: Infinity }}
           >
             VELOCITY
           </motion.h1>
-          <motion.h2
+          <motion.h2 
             className="text-4xl md:text-6xl font-display font-bold italic text-neon-pink drop-shadow-[0_0_15px_rgba(255,0,60,0.5)]"
             initial={{ x: -50, opacity: 0 }}
             animate={{ x: 0, opacity: 1 }}
@@ -63,8 +68,8 @@ export function SplashView() {
         {/* CTA */}
         <div className="h-20 flex items-center justify-center">
           {isEntering ? (
-            <motion.div
-              initial={{ opacity: 0 }}
+            <motion.div 
+              initial={{ opacity: 0 }} 
               animate={{ opacity: 1 }}
               className="flex flex-col items-center gap-2 text-neon-blue"
             >
@@ -76,7 +81,7 @@ export function SplashView() {
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.95 }}
             >
-              <Button
+              <Button 
                 onClick={handleEnter}
                 className="h-16 px-12 text-xl font-display italic uppercase tracking-widest btn-neon bg-black/50 backdrop-blur-md border-neon-blue/50 hover:bg-neon-blue/20"
               >
@@ -89,7 +94,7 @@ export function SplashView() {
       </motion.div>
       {/* Footer */}
       <div className="absolute bottom-8 text-xs text-muted-foreground font-mono">
-        v0.3.0 • AURELIA ENGINE
+        v0.2.0 • AURELIA ENGINE
       </div>
     </div>
   );

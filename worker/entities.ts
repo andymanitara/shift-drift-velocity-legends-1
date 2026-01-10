@@ -4,7 +4,7 @@ import type { UserProfile, LeaderboardEntry, GhostData, RaceSubmission, Trophy }
 const TROPHIES: Record<string, Omit<Trophy, 'dateEarned'>> = {
   'first_win': { id: 'first_win', name: 'Rookie Win', description: 'Complete your first race', icon: '🏁', condition: 'Finish 1 race' },
   'sub_10': { id: 'sub_10', name: 'Speed Demon', description: 'Finish in under 10 seconds', icon: '⚡', condition: 'Time < 10s' },
-  'perfect_run': { id: 'perfect_run', name: 'Perfectionist', description: 'Hit 5 perfect shifts in one race', icon: '💎', condition: '5+ Perfect Shifts' },
+  'perfect_run': { id: 'perfect_run', name: 'Perfectionist', description: 'Hit 5 perfect shifts in one race', icon: '��', condition: '5+ Perfect Shifts' },
   'veteran': { id: 'veteran', name: 'Veteran', description: 'Complete 10 races', icon: '🎖️', condition: '10 Races' },
   'daily_warrior': { id: 'daily_warrior', name: 'Daily Warrior', description: 'Complete a Daily Challenge', icon: '📅', condition: 'Finish Daily Mode' }
 };
@@ -51,9 +51,14 @@ export class UserEntity extends IndexedEntity<UserProfile> {
       };
     });
   }
+  async updateProfile(name: string): Promise<UserProfile> {
+    return this.mutate(state => ({
+      ...state,
+      name: name.trim().slice(0, 12) // Basic validation
+    }));
+  }
 }
 // LEADERBOARD ENTITY
-// Stores top 100 scores for a specific leaderboard ID (e.g., "global-daily")
 export interface LeaderboardState {
   id: string;
   entries: LeaderboardEntry[];
@@ -89,7 +94,6 @@ export class LeaderboardEntity extends IndexedEntity<LeaderboardState> {
   }
 }
 // GHOST ENTITY
-// Stores telemetry data. ID is usually UUID.
 export class GhostEntity extends IndexedEntity<GhostData> {
   static readonly entityName = "ghost";
   static readonly indexName = "ghosts";

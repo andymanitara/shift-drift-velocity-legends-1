@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import type { RunTelemetry } from '@shared/types';
-export type GameState = 'MENU' | 'COUNTDOWN' | 'RACING' | 'FINISHED' | 'LEADERBOARD' | 'HOUSE' | 'PROFILE';
-export type GameMode = 'QUICK' | 'DAILY' | 'RANKED';
+export type GameState = 'SPLASH' | 'MENU' | 'COUNTDOWN' | 'RACING' | 'FINISHED' | 'LEADERBOARD' | 'HOUSE' | 'PROFILE';
+export type GameMode = 'QUICK' | 'DAILY' | 'RANKED' | 'TUTORIAL';
 interface RunStats {
   timeMs: number;
   perfectShifts: number;
@@ -16,6 +16,7 @@ interface GameStore {
   isAudioEnabled: boolean;
   ghostTelemetry: RunTelemetry | null;
   opponentName: string | null;
+  tutorialStep: number;
   // Actions
   startGame: () => void;
   startCountdown: () => void;
@@ -26,14 +27,16 @@ interface GameStore {
   toggleAudio: () => void;
   setupGhostRace: (telemetry: RunTelemetry, name: string) => void;
   clearGhost: () => void;
+  setTutorialStep: (step: number) => void;
 }
 export const useGameStore = create<GameStore>((set) => ({
-  gameState: 'MENU',
+  gameState: 'SPLASH',
   gameMode: 'QUICK',
   lastRun: null,
   isAudioEnabled: true,
   ghostTelemetry: null,
   opponentName: null,
+  tutorialStep: 0,
   startGame: () => set({ gameState: 'RACING' }),
   startCountdown: () => set({ gameState: 'COUNTDOWN' }),
   finishRace: (stats) => set({ 
@@ -46,4 +49,5 @@ export const useGameStore = create<GameStore>((set) => ({
   toggleAudio: () => set((state) => ({ isAudioEnabled: !state.isAudioEnabled })),
   setupGhostRace: (telemetry, name) => set({ ghostTelemetry: telemetry, opponentName: name }),
   clearGhost: () => set({ ghostTelemetry: null, opponentName: null }),
+  setTutorialStep: (step) => set({ tutorialStep: step }),
 }));

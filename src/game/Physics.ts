@@ -1,6 +1,6 @@
 /**
  * Deterministic Physics Engine for Drag Racing
- *
+ * 
  * Logic:
  * - RPM driven by throttle (gas)
  * - Speed driven by RPM * Gear Ratio
@@ -67,7 +67,7 @@ export class PhysicsEngine {
     if (this.state.finished || this.state.isShifting) return;
     const now = performance.now();
     // Check shift quality
-    if (this.state.rpm >= PHYSICS_CONSTANTS.PERFECT_WINDOW_MIN &&
+    if (this.state.rpm >= PHYSICS_CONSTANTS.PERFECT_WINDOW_MIN && 
         this.state.rpm <= PHYSICS_CONSTANTS.PERFECT_WINDOW_MAX) {
       this.state.perfectShifts++;
     } else if (this.state.rpm < PHYSICS_CONSTANTS.PERFECT_WINDOW_MIN && this.state.gear > 0) {
@@ -81,11 +81,11 @@ export class PhysicsEngine {
       this.state.gear++;
     }
   }
-  update(dt: number) {
+  update(dt: number, launchEnabled: boolean = true) {
     if (this.state.finished) return;
     const now = performance.now();
     // Handle Start
-    if (this.state.startTime === 0 && this.state.throttle && this.state.gear === 0) {
+    if (launchEnabled && this.state.startTime === 0 && this.state.throttle && this.state.gear === 0) {
       this.state.startTime = now;
       this.state.gear = 1; // Auto engage 1st on launch
     }
@@ -104,7 +104,6 @@ export class PhysicsEngine {
         this.state.rpm -= (PHYSICS_CONSTANTS.RPM_FALL_RATE * dt);
         if (this.state.rpm < PHYSICS_CONSTANTS.IDLE_RPM) this.state.rpm = PHYSICS_CONSTANTS.IDLE_RPM;
         // Speed coasts (drag applies) - Time-based decay
-        // 0.999 per frame @ 60fps ~= 0.94 per second
         this.state.speed *= Math.pow(0.94, dt);
         this.state.distance += this.state.speed * dt;
         return; // Skip normal drive logic
@@ -114,9 +113,6 @@ export class PhysicsEngine {
     const currentRatio = PHYSICS_CONSTANTS.GEAR_RATIOS[this.state.gear - 1] || 0;
     if (this.state.throttle) {
       // RPM Rise
-      // Simplified: RPM rises based on power curve (linear for MVP) vs load
-      // In a real car, torque accelerates the mass.
-      // Here: We'll simulate RPM rising, and Speed following RPM.
       const loadFactor = (this.state.gear * 0.5); // Higher gear = slower RPM rise
       const rise = (PHYSICS_CONSTANTS.RPM_RISE_RATE / Math.max(1, loadFactor)) * dt;
       this.state.rpm += rise;
@@ -128,15 +124,10 @@ export class PhysicsEngine {
     if (this.state.rpm > PHYSICS_CONSTANTS.MAX_RPM) this.state.rpm = PHYSICS_CONSTANTS.MAX_RPM;
     if (this.state.rpm < PHYSICS_CONSTANTS.IDLE_RPM) this.state.rpm = PHYSICS_CONSTANTS.IDLE_RPM;
     // Calculate Speed from RPM (Clutch locked assumption)
-    // Speed = (RPM * WheelCirc) / (60 * GearRatio * FinalDrive)
     if (this.state.gear > 0 && currentRatio > 0) {
-      const theoreticalSpeed = (this.state.rpm * PHYSICS_CONSTANTS.WHEEL_CIRCUMFERENCE) /
+      const theoreticalSpeed = (this.state.rpm * PHYSICS_CONSTANTS.WHEEL_CIRCUMFERENCE) / 
                                (60 * currentRatio * PHYSICS_CONSTANTS.FINAL_DRIVE);
       // Lag speed behind theoretical to simulate inertia
-      // Use a time-based approach for inertia to be frame-rate independent
-      // Simple lerp: current = current + (target - current) * factor
-      // factor should be time dependent: 1 - exp(-k * dt)
-      // k=2.0 roughly matches the previous behavior
       const inertiaFactor = 1 - Math.exp(-2.0 * dt);
       this.state.speed = this.state.speed + (theoreticalSpeed - this.state.speed) * inertiaFactor;
     }

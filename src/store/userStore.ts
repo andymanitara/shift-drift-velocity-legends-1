@@ -15,6 +15,7 @@ interface UserStore {
   fetchDailyConfig: () => Promise<void>;
   fetchUserProfile: (id: string) => Promise<void>;
   clearViewedProfile: () => void;
+  updateProfile: (name: string) => Promise<void>;
 }
 export const useUserStore = create<UserStore>((set, get) => ({
   user: null,
@@ -85,5 +86,20 @@ export const useUserStore = create<UserStore>((set, get) => ({
       set({ error: 'Failed to load profile', isLoading: false });
     }
   },
-  clearViewedProfile: () => set({ viewedProfile: null })
+  clearViewedProfile: () => set({ viewedProfile: null }),
+  updateProfile: async (name) => {
+    const currentUser = get().user;
+    if (!currentUser) return;
+    set({ isLoading: true });
+    try {
+      const updated = await api<UserProfile>(`/api/users/${currentUser.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ name })
+      });
+      set({ user: updated, isLoading: false });
+    } catch (err) {
+      console.error('Update profile failed:', err);
+      set({ error: 'Failed to update profile', isLoading: false });
+    }
+  }
 }));

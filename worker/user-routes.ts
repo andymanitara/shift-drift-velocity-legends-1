@@ -27,6 +27,18 @@ export function userRoutes(app: Hono<{ Bindings: Env }>) {
     if (!await userEntity.exists()) return notFound(c, 'User not found');
     return ok(c, await userEntity.getState());
   });
+  // UPDATE USER PROFILE
+  app.patch('/api/users/:id', async (c) => {
+    const id = c.req.param('id');
+    const { name } = await c.req.json<{ name: string }>();
+    if (!name || name.length < 3 || name.length > 12) {
+      return bad(c, 'Name must be between 3 and 12 characters');
+    }
+    const userEntity = new UserEntity(c.env, id);
+    if (!await userEntity.exists()) return notFound(c, 'User not found');
+    const updated = await userEntity.updateProfile(name);
+    return ok(c, updated);
+  });
   // GET DAILY CHALLENGE CONFIG
   app.get('/api/daily-challenge', async (c) => {
     const now = new Date();

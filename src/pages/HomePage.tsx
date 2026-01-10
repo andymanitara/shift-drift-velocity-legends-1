@@ -1,23 +1,30 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useGameStore } from '@/store/gameStore';
-import { useUserStore } from '@/store/userStore';
 import { RaceEngine } from '@/game/RaceEngine';
 import { GarageView } from '@/components/game/GarageView';
 import { ResultsView } from '@/components/game/ResultsView';
 import { LeaderboardView } from '@/components/game/LeaderboardView';
 import { HouseView } from '@/components/game/HouseView';
 import { ProfileView } from '@/components/game/ProfileView';
+import { SplashView } from '@/components/game/SplashView';
 import { AppLayout } from '@/components/layout/AppLayout';
 export function HomePage() {
   const gameState = useGameStore(s => s.gameState);
-  const initAuth = useUserStore(s => s.initAuth);
-  useEffect(() => {
-    initAuth();
-  }, [initAuth]);
   return (
     <AppLayout container={false} className="bg-background h-screen overflow-hidden">
       <AnimatePresence mode="wait">
+        {gameState === 'SPLASH' && (
+          <motion.div
+            key="splash"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="h-full relative z-50"
+          >
+            <SplashView />
+          </motion.div>
+        )}
         {gameState === 'MENU' && (
           <motion.div
             key="menu"

@@ -1,19 +1,38 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowLeft, User, Clock, Trophy, Zap, Car } from 'lucide-react';
+import { ArrowLeft, User, Clock, Trophy, Zap, Car, Edit2, Check, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { useGameStore } from '@/store/gameStore';
 import { useUserStore } from '@/store/userStore';
+import { toast } from 'sonner';
 export function ProfileView() {
   const resetToMenu = useGameStore(s => s.resetToMenu);
   const viewedProfile = useUserStore(s => s.viewedProfile);
   const currentUser = useUserStore(s => s.user);
   const clearViewedProfile = useUserStore(s => s.clearViewedProfile);
+  const updateProfile = useUserStore(s => s.updateProfile);
+  const isLoading = useUserStore(s => s.isLoading);
+  const [isEditing, setIsEditing] = useState(false);
+  const [editName, setEditName] = useState('');
   // If no viewed profile, show current user
   const profile = viewedProfile || currentUser;
+  const isOwnProfile = !viewedProfile || viewedProfile.id === currentUser?.id;
   useEffect(() => {
     return () => clearViewedProfile();
   }, [clearViewedProfile]);
+  useEffect(() => {
+    if (profile) setEditName(profile.name);
+  }, [profile]);
+  const handleSave = async () => {
+    if (editName.length < 3 || editName.length > 12) {
+      toast.error("Name must be 3-12 characters");
+      return;
+    }
+    await updateProfile(editName);
+    setIsEditing(false);
+    toast.success("Profile updated");
+  };
   if (!profile) return null;
   return (
     <div className="min-h-screen bg-background flex flex-col relative overflow-hidden">
@@ -40,7 +59,31 @@ export function ProfileView() {
               👤
             </div>
           </div>
-          <h2 className="text-3xl font-bold text-white">{profile.name}</h2>
+          {isEditing ? (
+            <div className="flex items-center gap-2">
+              <Input 
+                value={editName} 
+                onChange={(e) => setEditName(e.target.value)}
+                className="bg-black/50 border-neon-blue text-center font-bold text-xl w-48"
+                maxLength={12}
+              />
+              <Button size="icon" variant="ghost" onClick={handleSave} disabled={isLoading} className="text-green-500 hover:text-green-400">
+                <Check className="w-5 h-5" />
+              </Button>
+              <Button size="icon" variant="ghost" onClick={() => setIsEditing(false)} className="text-red-500 hover:text-red-400">
+                <X className="w-5 h-5" />
+              </Button>
+            </div>
+          ) : (
+            <div className="flex items-center gap-2">
+              <h2 className="text-3xl font-bold text-white">{profile.name}</h2>
+              {isOwnProfile && (
+                <Button size="icon" variant="ghost" onClick={() => setIsEditing(true)} className="text-muted-foreground hover:text-white h-8 w-8">
+                  <Edit2 className="w-4 h-4" />
+                </Button>
+              )}
+            </div>
+          )}
           <div className="flex gap-2 mt-2">
             <span className="px-3 py-1 rounded-full bg-white/10 text-xs font-mono text-white border border-white/10">
               TIER {profile.houseTier}
