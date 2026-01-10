@@ -6,6 +6,7 @@ import { Card } from '@/components/ui/card';
 import { useGameStore } from '@/store/gameStore';
 import { useUserStore } from '@/store/userStore';
 import { LineChart, Line, ResponsiveContainer, YAxis } from 'recharts';
+import confetti from 'canvas-confetti';
 export function ResultsView() {
   const lastRun = useGameStore(s => s.lastRun);
   const resetToMenu = useGameStore(s => s.resetToMenu);
@@ -29,6 +30,33 @@ export function ResultsView() {
       });
     }
   }, [lastRun, user, hasSubmitted, submitRace]);
+  // Confetti Effect on Win
+  useEffect(() => {
+    if (lastRun && (lastRun.grade === 'S' || lastRun.grade === 'A')) {
+      const duration = 3000;
+      const end = Date.now() + duration;
+      const frame = () => {
+        confetti({
+          particleCount: 2,
+          angle: 60,
+          spread: 55,
+          origin: { x: 0 },
+          colors: ['#00F0FF', '#FF003C', '#FFFFFF']
+        });
+        confetti({
+          particleCount: 2,
+          angle: 120,
+          spread: 55,
+          origin: { x: 1 },
+          colors: ['#00F0FF', '#FF003C', '#FFFFFF']
+        });
+        if (Date.now() < end) {
+          requestAnimationFrame(frame);
+        }
+      };
+      frame();
+    }
+  }, [lastRun]);
   if (!lastRun) return null;
   // Transform telemetry for chart
   const chartData = lastRun.telemetry.map(p => ({

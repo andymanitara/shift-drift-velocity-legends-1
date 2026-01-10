@@ -204,10 +204,14 @@ export function RaceEngine() {
         }
       }
       // --- PLAYER CAR RENDERING ---
+      // Engine Shake Effect
+      const shake = (physics.state.rpm / PHYSICS_CONSTANTS.MAX_RPM) * 3;
+      const shakeX = (Math.random() - 0.5) * shake;
+      const shakeY = (Math.random() - 0.5) * shake;
       // Car Shadow
       ctx.fillStyle = 'rgba(0,0,0,0.5)';
       ctx.beginPath();
-      ctx.ellipse(centerX, carY + carH - 10, carW/1.5, 10, 0, 0, Math.PI * 2);
+      ctx.ellipse(centerX + shakeX, carY + carH - 10 + shakeY, carW/1.5, 10, 0, 0, Math.PI * 2);
       ctx.fill();
       // Car Body (Placeholder Rect)
       ctx.fillStyle = '#111';
@@ -215,13 +219,10 @@ export function RaceEngine() {
       ctx.lineWidth = 3;
       ctx.shadowBlur = 15;
       ctx.shadowColor = '#FF003C';
-      ctx.fillRect(centerX - carW/2, carY, carW, carH);
-      ctx.strokeRect(centerX - carW/2, carY, carW, carH);
+      // Apply shake to car body
+      ctx.fillRect(centerX - carW/2 + shakeX, carY + shakeY, carW, carH);
+      ctx.strokeRect(centerX - carW/2 + shakeX, carY + shakeY, carW, carH);
       ctx.shadowBlur = 0;
-      // Engine Shake Effect
-      const shake = (physics.state.rpm / PHYSICS_CONSTANTS.MAX_RPM) * 3;
-      const shakeX = (Math.random() - 0.5) * shake;
-      const shakeY = (Math.random() - 0.5) * shake;
       // Exhaust Flames
       if (physics.state.throttle) {
           ctx.fillStyle = '#FFA500';
