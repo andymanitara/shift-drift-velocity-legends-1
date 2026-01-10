@@ -35,6 +35,8 @@ export interface PhysicsState {
   finishTime: number;
   perfectShifts: number;
   badShifts: number;
+  redlineDuration: number;
+  blownEngine: boolean;
 }
 export interface PhysicsModifiers {
   gearWindowScale: number; // 1.0 = normal, <1.0 = harder
@@ -60,6 +62,8 @@ export class PhysicsEngine {
       finishTime: 0,
       perfectShifts: 0,
       badShifts: 0,
+      redlineDuration: 0,
+      blownEngine: false,
     };
   }
   reset() {
@@ -69,10 +73,11 @@ export class PhysicsEngine {
     this.modifiers = { ...this.modifiers, ...mods };
   }
   setThrottle(isPressed: boolean) {
+    if (this.state.blownEngine) return; // No input allowed if blown
     this.state.throttle = isPressed;
   }
   shift() {
-    if (this.state.finished || this.state.isShifting) return;
+    if (this.state.finished || this.state.isShifting || this.state.blownEngine) return;
     const now = performance.now();
     // Calculate dynamic window based on modifiers
     // We shrink the window around its center
@@ -102,6 +107,19 @@ export class PhysicsEngine {
     if (launchEnabled && this.state.startTime === 0 && this.state.throttle && this.state.gear === 0) {
       this.state.startTime = now;
       this.state.gear = 1; // Auto engage 1st on launch
+    }
+    // --- REDLINE ABUSE CHECK ---
+    if (this.state.rpm >= PHYSICS_CONSTANTS.REDLINE_RPM) {
+      this.state.redlineDuration += dt;
+    }
+    // If cumulative redline time exceeds 3 seconds, blow the engine
+    if (this.state.redlineDuration > 3.0) {
+      this.state.blownEngine = true;
+      this.state.finished = true;
+      this.state.speed = 0; // Instant stop
+      this.state.throttle = false;
+      this.state.finishTime = Infinity; // DNF
+      return;
     }
     // Handle Shifting Delay
     if (this.state.isShifting) {
@@ -139,7 +157,7 @@ export class PhysicsEngine {
     if (this.state.rpm < PHYSICS_CONSTANTS.IDLE_RPM) this.state.rpm = PHYSICS_CONSTANTS.IDLE_RPM;
     // Calculate Speed from RPM (Clutch locked assumption)
     if (this.state.gear > 0 && currentRatio > 0) {
-      const theoreticalSpeed = (this.state.rpm * PHYSICS_CONSTANTS.WHEEL_CIRCUMFERENCE) / 
+      const theoreticalSpeed = (this.state.rpm * PHYSICS_CONSTANTS.WHEEL_CIRCUMFERENCE) /
                                (60 * currentRatio * PHYSICS_CONSTANTS.FINAL_DRIVE);
       // Lag speed behind theoretical to simulate inertia
       const inertiaFactor = 1 - Math.exp(-2.0 * dt);

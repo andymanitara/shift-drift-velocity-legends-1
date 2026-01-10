@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { motion } from 'framer-motion';
-import { RotateCcw, Home, Share2, Award, Loader2, CheckCircle, Swords } from 'lucide-react';
+import { RotateCcw, Home, Share2, Award, Loader2, CheckCircle, Swords, AlertTriangle, Car } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { useGameStore } from '@/store/gameStore';
@@ -19,9 +19,12 @@ export function ResultsView() {
   const submitRace = useUserStore(s => s.submitRace);
   const isSubmitting = useUserStore(s => s.isLoading);
   const [hasSubmitted, setHasSubmitted] = useState(false);
+  const [newUnlock, setNewUnlock] = useState<string | null>(null);
+  const initialCarCount = useRef(user?.unlockedCars?.length || 0);
   useEffect(() => {
     if (lastRun && user && !hasSubmitted) {
       setHasSubmitted(true);
+      // Submit race
       submitRace({
         userId: user.id,
         timeMs: lastRun.timeMs,
@@ -32,12 +35,19 @@ export function ResultsView() {
           maxSpeed: lastRun.maxSpeed
         },
         mode: gameMode
+      }).then(() => {
+        // Check for unlocks after submission completes
+        const currentUser = useUserStore.getState().user;
+        if (currentUser && currentUser.unlockedCars.length > initialCarCount.current) {
+            setNewUnlock("NEW CAR UNLOCKED!");
+            toast.success("You unlocked a new car! Check the Garage.");
+        }
       });
     }
   }, [lastRun, user, hasSubmitted, submitRace, gameMode]);
   // Confetti Effect on Win
   useEffect(() => {
-    if (lastRun && (lastRun.grade === 'S' || lastRun.grade === 'A' || gameMode === 'TUTORIAL')) {
+    if (lastRun && !lastRun.blownEngine && (lastRun.grade === 'S' || lastRun.grade === 'A' || gameMode === 'TUTORIAL')) {
       const duration = 3000;
       const end = Date.now() + duration;
       const frame = () => {
@@ -65,7 +75,9 @@ export function ResultsView() {
   const handleShare = async () => {
     if (!lastRun) return;
     const time = (lastRun.timeMs / 1000).toFixed(3);
-    const text = `I just ran a ${time}s in Velocity Legends! Can you beat my time? 🏎️💨`;
+    const text = lastRun.blownEngine 
+        ? `I blew my engine in Velocity Legends! 💥🏎️`
+        : `I just ran a ${time}s in Velocity Legends! Can you beat my time? 🏎️💨`;
     try {
       await navigator.clipboard.writeText(text);
       toast.success("Result copied to clipboard!");
@@ -79,11 +91,12 @@ export function ResultsView() {
     time: p.t,
     rpm: p.rpm
   }));
-  const isWin = lastRun.grade === 'S' || lastRun.grade === 'A';
+  const isWin = !lastRun.blownEngine && (lastRun.grade === 'S' || lastRun.grade === 'A');
   const isTutorial = gameMode === 'TUTORIAL';
+  const isBlown = lastRun.blownEngine;
   // Comparison Logic
   let comparison = null;
-  if (ghostTelemetry && ghostTelemetry.length > 0) {
+  if (ghostTelemetry && ghostTelemetry.length > 0 && !isBlown) {
     const ghostTime = ghostTelemetry[ghostTelemetry.length - 1].t;
     const delta = lastRun.timeMs - ghostTime;
     const isBeat = delta < 0;
@@ -100,15 +113,15 @@ export function ResultsView() {
     <div className="min-h-screen bg-background flex flex-col items-center justify-center p-6 relative overflow-hidden">
       {/* Background Effects */}
       <div className="absolute inset-0 bg-gradient-to-b from-black via-background to-background z-0" />
-      <div className={`absolute top-0 left-0 right-0 h-1/2 opacity-20 blur-3xl ${isWin || isTutorial ? 'bg-neon-blue' : 'bg-neon-pink'}`} />
-      <motion.div 
+      <div className={`absolute top-0 left-0 right-0 h-1/2 opacity-20 blur-3xl ${isBlown ? 'bg-red-600' : (isWin || isTutorial ? 'bg-neon-blue' : 'bg-neon-pink')}`} />
+      <motion.div
         initial={{ scale: 0.9, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
         className="relative z-10 w-full max-w-md space-y-8"
       >
         {/* Header Grade */}
         <div className="text-center space-y-2">
-          <motion.div 
+          <motion.div
             initial={{ y: -20, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
             transition={{ delay: 0.2 }}
@@ -120,25 +133,43 @@ export function ResultsView() {
             initial={{ scale: 0.5, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
             transition={{ type: "spring", bounce: 0.5, delay: 0.3 }}
-            className={`text-8xl font-display font-bold italic ${isWin || isTutorial ? 'text-neon-blue drop-shadow-neon-blue' : 'text-white'}`}
+            className={`text-8xl font-display font-bold italic ${isBlown ? 'text-red-600 drop-shadow-[0_0_20px_rgba(220,38,38,0.8)]' : (isWin || isTutorial ? 'text-neon-blue drop-shadow-neon-blue' : 'text-white')}`}
           >
-            {isTutorial ? (
-              <div className="flex flex-col items-center">
-                <CheckCircle className="w-24 h-24 text-neon-blue mb-2" />
-                <span className="text-4xl">PASSED</span>
-              </div>
+            {isBlown ? (
+                <div className="flex flex-col items-center">
+                    <AlertTriangle className="w-24 h-24 text-red-600 mb-2" />
+                    <span className="text-4xl">BLOWN</span>
+                </div>
             ) : (
-              lastRun.grade || 'B'
+                isTutorial ? (
+                <div className="flex flex-col items-center">
+                    <CheckCircle className="w-24 h-24 text-neon-blue mb-2" />
+                    <span className="text-4xl">PASSED</span>
+                </div>
+                ) : (
+                lastRun.grade || 'B'
+                )
             )}
           </motion.div>
         </div>
+        {/* New Unlock Banner */}
+        {newUnlock && (
+            <motion.div
+                initial={{ opacity: 0, scale: 0.8 }}
+                animate={{ opacity: 1, scale: 1 }}
+                className="bg-gradient-to-r from-yellow-500/20 to-orange-500/20 border border-yellow-500/50 rounded-lg p-4 flex items-center justify-center gap-3 text-yellow-500 font-bold uppercase tracking-wider shadow-[0_0_20px_rgba(234,179,8,0.2)]"
+            >
+                <Car className="w-6 h-6" />
+                {newUnlock}
+            </motion.div>
+        )}
         {/* Main Stats Card */}
         <Card className="bg-black/40 border-white/10 backdrop-blur-md p-6 space-y-6">
           <div className="grid grid-cols-2 gap-8">
             <div className="space-y-1">
               <div className="text-xs text-muted-foreground uppercase">Final Time</div>
               <div className="text-3xl font-mono font-bold text-white">
-                {(lastRun.timeMs / 1000).toFixed(3)}<span className="text-sm text-muted-foreground ml-1">s</span>
+                {isBlown ? 'DNF' : (lastRun.timeMs / 1000).toFixed(3)}<span className="text-sm text-muted-foreground ml-1">{!isBlown && 's'}</span>
               </div>
             </div>
             <div className="space-y-1 text-right">
@@ -150,7 +181,7 @@ export function ResultsView() {
           </div>
           {/* Comparison Block */}
           {comparison && (
-            <motion.div 
+            <motion.div
                 initial={{ opacity: 0, height: 0 }}
                 animate={{ opacity: 1, height: 'auto' }}
                 className="bg-white/5 rounded-lg p-3 flex items-center justify-between border border-white/5"
@@ -190,12 +221,12 @@ export function ResultsView() {
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={chartData}>
                 <YAxis domain={[0, 9000]} hide />
-                <Line 
-                  type="monotone" 
-                  dataKey="rpm" 
-                  stroke={isWin || isTutorial ? "#00F0FF" : "#FF003C"} 
-                  strokeWidth={2} 
-                  dot={false} 
+                <Line
+                  type="monotone"
+                  dataKey="rpm"
+                  stroke={isBlown ? "#DC2626" : (isWin || isTutorial ? "#00F0FF" : "#FF003C")}
+                  strokeWidth={2}
+                  dot={false}
                 />
               </LineChart>
             </ResponsiveContainer>
@@ -212,7 +243,7 @@ export function ResultsView() {
             <>
               <Button onClick={startCountdown} className="w-full h-14 text-lg font-display italic uppercase btn-neon">
                 <RotateCcw className="mr-2 w-5 h-5" />
-                Race Again
+                {isBlown ? 'Try Again' : 'Race Again'}
               </Button>
               <div className="grid grid-cols-2 gap-3">
                 <Button onClick={resetToMenu} variant="outline" className="h-12 border-white/10 bg-white/5 hover:bg-white/10 text-white">

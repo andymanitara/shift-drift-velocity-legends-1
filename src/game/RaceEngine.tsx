@@ -131,7 +131,12 @@ export function RaceEngine() {
       // 1. Update Physics
       physics.update(dt, launchEnabled);
       // 2. Update Audio
-      audioManager.updateEngine(physics.state.rpm);
+      if (physics.state.blownEngine) {
+        audioManager.stopEngine();
+        // We could play a breakdown sound here if we had one
+      } else {
+        audioManager.updateEngine(physics.state.rpm);
+      }
       // 3. Record Telemetry
       if ((gameState === 'RACING' || (gameMode === 'TUTORIAL' && launchEnabled)) && !physics.state.finished) {
         if (now - lastTelemetryTime > 100) {
@@ -148,7 +153,9 @@ export function RaceEngine() {
       // 4. Check End Condition
       if (physics.state.finished) {
         if (gameState !== 'FINISHED') {
-            audioManager.playSfx('finish');
+            if (!physics.state.blownEngine) {
+                audioManager.playSfx('finish');
+            }
             // Record final point
             telemetryRef.current.push({
                 t: physics.state.finishTime,
@@ -161,8 +168,9 @@ export function RaceEngine() {
                 timeMs: physics.state.finishTime,
                 perfectShifts: physics.state.perfectShifts,
                 maxSpeed: physics.state.speed,
-                grade: calculateGrade(physics.state.finishTime),
-                telemetry: telemetryRef.current
+                grade: physics.state.blownEngine ? null : calculateGrade(physics.state.finishTime),
+                telemetry: telemetryRef.current,
+                blownEngine: physics.state.blownEngine
             });
         }
         return;
@@ -332,7 +340,7 @@ export function RaceEngine() {
       const playerX = centerX - LANE_OFFSET;
       drawCar(ctx, playerX, carY, carW, carH, carStyle, shakeX, shakeY);
       // Exhaust
-      if (physics.state.throttle) {
+      if (physics.state.throttle && !physics.state.blownEngine) {
           ctx.fillStyle = '#FFA500';
           ctx.shadowBlur = 20;
           ctx.shadowColor = '#FFA500';
@@ -341,6 +349,20 @@ export function RaceEngine() {
           ctx.arc(playerX + 20 + shakeX, carY + carH + shakeY, 5 + Math.random() * 8, 0, Math.PI * 2);
           ctx.fill();
           ctx.shadowBlur = 0;
+      }
+      // Blown Engine Smoke
+      if (physics.state.blownEngine) {
+          ctx.fillStyle = 'rgba(100, 100, 100, 0.5)';
+          for(let i=0; i<5; i++) {
+              ctx.beginPath();
+              ctx.arc(
+                  playerX + (Math.random() - 0.5) * 60,
+                  carY + carH - 20 - Math.random() * 50,
+                  10 + Math.random() * 30,
+                  0, Math.PI * 2
+              );
+              ctx.fill();
+          }
       }
       // --- SPEED LINES ---
       if (physics.state.speed > 28) { // > ~100 km/h
@@ -413,7 +435,7 @@ export function RaceEngine() {
               {countdown}
             </span>
             {opponentName && (
-                <motion.span 
+                <motion.span
                     initial={{ opacity: 0, y: 20 }}
                     animate={{ opacity: 1, y: 0 }}
                     className="text-2xl font-display italic text-neon-blue mt-4 drop-shadow-lg"

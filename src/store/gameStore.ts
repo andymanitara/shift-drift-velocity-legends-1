@@ -8,6 +8,7 @@ interface RunStats {
   maxSpeed: number;
   grade: 'S' | 'A' | 'B' | 'C' | null;
   telemetry: RunTelemetry;
+  blownEngine?: boolean;
 }
 interface GameStore {
   gameState: GameState;
@@ -42,9 +43,9 @@ export const useGameStore = create<GameStore>((set) => ({
   tutorialStep: 0,
   startGame: () => set({ gameState: 'RACING' }),
   startCountdown: () => set({ gameState: 'COUNTDOWN' }),
-  finishRace: (stats) => set({ 
-    gameState: 'FINISHED', 
-    lastRun: stats 
+  finishRace: (stats) => set({
+    gameState: 'FINISHED',
+    lastRun: stats
   }),
   resetToMenu: () => set({ gameState: 'MENU', ghostTelemetry: null, opponentName: null }),
   setGameState: (state) => set({ gameState: state }),

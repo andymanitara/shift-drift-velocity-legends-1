@@ -1,6 +1,7 @@
 import React from "react";
 import { SidebarProvider, SidebarInset, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/app-sidebar";
+import { OrientationGuard } from "@/components/ui/OrientationGuard";
 type AppLayoutProps = {
   children: React.ReactNode;
   container?: boolean;
@@ -10,6 +11,7 @@ type AppLayoutProps = {
 export function AppLayout({ children, container = false, className, contentClassName }: AppLayoutProps): JSX.Element {
   return (
     <SidebarProvider defaultOpen={false}>
+      <OrientationGuard />
       <AppSidebar />
       <SidebarInset className={className}>
         <div className="absolute left-2 top-2 z-20 pt-safe pl-2">
