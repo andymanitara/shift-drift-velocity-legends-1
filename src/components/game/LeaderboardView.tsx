@@ -40,7 +40,7 @@ export function LeaderboardView() {
       await audioManager.resumeContext();
       const ghostData = await api<GhostData>(`/api/ghost/${ghostId}`);
       if (ghostData && ghostData.telemetry) {
-        setupGhostRace(ghostData.telemetry, username);
+        setupGhostRace(ghostData.telemetry, ghostData.vehicleId || 'default', username);
         setGameMode('QUICK'); // Ghost races are technically quick races with an opponent
         startCountdown();
       } else {

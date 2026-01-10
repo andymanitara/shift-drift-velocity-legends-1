@@ -34,7 +34,7 @@ export function HomeView() {
         try {
           const ghost = await api<GhostData>(`/api/ghost/${user.bestGhostId}`);
           if (ghost && ghost.telemetry) {
-            setupGhostRace(ghost.telemetry, "Personal Best");
+            setupGhostRace(ghost.telemetry, ghost.vehicleId || 'default', "Personal Best");
             toast.info("Racing against your Personal Best!");
           } else {
             clearGhost();
@@ -68,7 +68,7 @@ export function HomeView() {
         if (lb && lb.length > 0 && lb[0].ghostId) {
             const ghost = await api<GhostData>(`/api/ghost/${lb[0].ghostId}`);
             if (ghost && ghost.telemetry) {
-                setupGhostRace(ghost.telemetry, `Daily Leader: ${lb[0].username}`);
+                setupGhostRace(ghost.telemetry, ghost.vehicleId || 'default', `Daily Leader: ${lb[0].username}`);
             } else {
                 clearGhost();
             }

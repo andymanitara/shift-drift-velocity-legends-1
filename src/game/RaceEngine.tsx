@@ -8,6 +8,7 @@ import { useGameStore } from '@/store/gameStore';
 import { useUserStore } from '@/store/userStore';
 import { audioManager } from './AudioManager';
 import { CAR_STYLES, CarStyle } from './assets';
+import { loadImage, createPattern, getAsphaltTextureURI } from './CanvasUtils';
 import type { RunTelemetry } from '@shared/types';
 export function RaceEngine() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -18,6 +19,7 @@ export function RaceEngine() {
   const gameMode = useGameStore(s => s.gameMode);
   const finishRace = useGameStore(s => s.finishRace);
   const ghostTelemetry = useGameStore(s => s.ghostTelemetry);
+  const ghostVehicleId = useGameStore(s => s.ghostVehicleId);
   const opponentName = useGameStore(s => s.opponentName);
   const tutorialStep = useGameStore(s => s.tutorialStep);
   const setTutorialStep = useGameStore(s => s.setTutorialStep);
@@ -27,10 +29,64 @@ export function RaceEngine() {
   const dailyConfig = useUserStore(s => s.dailyConfig);
   const [countdown, setCountdown] = useState<number | null>(null);
   const [launchEnabled, setLaunchEnabled] = useState(false);
+  // Asset Refs
+  const assetsRef = useRef<{
+    playerCar: HTMLImageElement | null;
+    ghostCar: HTMLImageElement | null;
+    trackPattern: CanvasPattern | null;
+  }>({
+    playerCar: null,
+    ghostCar: null,
+    trackPattern: null
+  });
   // Determine Car Style
-  const carStyle = CAR_STYLES[user?.equippedCarId || 'default'] || CAR_STYLES['default'];
+  const playerCarId = user?.equippedCarId || 'default';
+  const playerCarStyle = CAR_STYLES[playerCarId] || CAR_STYLES['default'];
+  const ghostCarId = ghostVehicleId || 'default';
+  const ghostCarStyle = CAR_STYLES[ghostCarId] || CAR_STYLES['default'];
   // Determine Weather
   const weather = gameMode === 'DAILY' && dailyConfig ? dailyConfig.weather : 'CLEAR';
+  // Preload Assets
+  useEffect(() => {
+    let isMounted = true;
+    const loadAssets = async () => {
+      try {
+        // Load Player Car
+        const pCar = await loadImage(playerCarStyle.svg);
+        // Load Ghost Car (if needed)
+        let gCar = null;
+        if (ghostTelemetry) {
+          gCar = await loadImage(ghostCarStyle.svg);
+        }
+        // Load Track Texture
+        // We need a canvas context to create a pattern, but we can't get it easily here without the ref.
+        // We'll handle pattern creation in the render loop or a separate effect if canvas is ready.
+        // For now, just ensuring images are cached.
+        if (isMounted) {
+          assetsRef.current.playerCar = pCar;
+          assetsRef.current.ghostCar = gCar;
+        }
+      } catch (e) {
+        console.error("Failed to load race assets", e);
+      }
+    };
+    loadAssets();
+    return () => { isMounted = false; };
+  }, [playerCarStyle, ghostCarStyle, ghostTelemetry]);
+  // Initialize Track Pattern once canvas is available
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const initPattern = async () => {
+      const pattern = await createPattern(ctx, getAsphaltTextureURI());
+      if (pattern) {
+        assetsRef.current.trackPattern = pattern;
+      }
+    };
+    initPattern();
+  }, []);
   // Audio & Countdown Logic
   useEffect(() => {
     audioManager.startEngine();
@@ -116,12 +172,12 @@ export function RaceEngine() {
     // Weather State
     const rainDrops: { x: number, y: number, speed: number, len: number }[] = [];
     if (weather === 'RAIN') {
-        for (let i = 0; i < 100; i++) {
+        for (let i = 0; i < 150; i++) {
             rainDrops.push({
                 x: Math.random() * canvas.width,
                 y: Math.random() * canvas.height,
-                speed: 10 + Math.random() * 20,
-                len: 10 + Math.random() * 20
+                speed: 15 + Math.random() * 25,
+                len: 15 + Math.random() * 25
             });
         }
     }
@@ -175,10 +231,19 @@ export function RaceEngine() {
         return;
       }
       // 5. Render
-      // Clear
-      ctx.fillStyle = '#1a1a1a'; // Asphalt
+      // Clear & Background
+      if (assetsRef.current.trackPattern) {
+        ctx.fillStyle = assetsRef.current.trackPattern;
+        // We need to transform the pattern to simulate scrolling
+        // But createPattern doesn't support offset easily without setTransform on the context
+        // Simpler approach: Draw a big rect and translate context? 
+        // Or just fillRect. The noise texture is seamless.
+        // To make it look like it's moving, we can translate the context before filling.
+      } else {
+        ctx.fillStyle = '#1a1a1a'; // Fallback Asphalt
+      }
+      // Draw Track Background
       ctx.fillRect(0, 0, canvas.width, canvas.height);
-      // Draw Track
       const centerX = canvas.width / 2;
       const horizonY = canvas.height * 0.2;
       const scrollOffset = (physics.state.distance * 100) % 200;
@@ -187,14 +252,27 @@ export function RaceEngine() {
       // Grass/Dirt on sides
       ctx.fillStyle = '#2d3748'; // Dark dirt/grass
       ctx.fillRect(0, horizonY, canvas.width, canvas.height - horizonY);
-      // Track Surface
-      ctx.fillStyle = '#1a1a1a'; // Asphalt
+      // Track Surface (Perspective Trapezoid)
+      ctx.save();
       ctx.beginPath();
       ctx.moveTo(centerX - 200, canvas.height);
       ctx.lineTo(centerX - 50, horizonY);
       ctx.lineTo(centerX + 50, horizonY);
       ctx.lineTo(centerX + 200, canvas.height);
-      ctx.fill();
+      ctx.clip(); // Clip drawing to track area
+      // Draw Asphalt Texture inside track
+      if (assetsRef.current.trackPattern) {
+          // Scroll effect for texture
+          const textureScroll = (physics.state.distance * 500) % 200;
+          ctx.translate(0, textureScroll);
+          ctx.fillStyle = assetsRef.current.trackPattern;
+          ctx.fillRect(centerX - 200, horizonY - textureScroll, 400, canvas.height - horizonY + 200); // Oversize to cover scroll
+          ctx.translate(0, -textureScroll); // Reset
+      } else {
+          ctx.fillStyle = '#1a1a1a';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+      }
+      ctx.restore();
       // Lane Markings
       // Center Divider (White Dashed)
       ctx.strokeStyle = '#e5e5e5';
@@ -239,7 +317,7 @@ export function RaceEngine() {
           const scale = 10 / (z + 10);
           if (scale > 0 && scale < 5) {
               const py = horizonY + (canvas.height - horizonY) * scale;
-              const width = canvas.width * scale * 3; 
+              const width = canvas.width * scale * 3;
               const height = 40 * scale;
               // Draw Checkerboard
               const checkSize = width / 12;
@@ -310,8 +388,19 @@ export function RaceEngine() {
             // Lane Offset for Ghost (Right Lane)
             const ghostX = centerX + (LANE_OFFSET * scale);
             ctx.save();
-            ctx.globalAlpha = 0.4; // Semi-transparent
-            drawCar(ctx, ghostX, ghostY, ghostWidth, ghostHeight, { ...carStyle, color: '#ffffff', accent: '#cccccc' }, 0, 0);
+            ctx.globalAlpha = 0.6; // Semi-transparent
+            // Draw Ghost Car Image if loaded, else fallback
+            if (assetsRef.current.ghostCar) {
+                // Draw Shadow
+                ctx.fillStyle = 'rgba(0,0,0,0.4)';
+                ctx.beginPath();
+                ctx.ellipse(ghostX, ghostY + ghostHeight - 5*scale, ghostWidth/1.4, 8*scale, 0, 0, Math.PI * 2);
+                ctx.fill();
+                // Draw Image
+                ctx.drawImage(assetsRef.current.ghostCar, ghostX - ghostWidth/2, ghostY, ghostWidth, ghostHeight);
+            } else {
+                drawCarFallback(ctx, ghostX, ghostY, ghostWidth, ghostHeight, { ...ghostCarStyle, color: '#ffffff', accent: '#cccccc' }, 0, 0);
+            }
             // Ghost Name Tag
             if (opponentName && scale > 0.3) {
                 ctx.globalAlpha = 0.8;
@@ -330,7 +419,17 @@ export function RaceEngine() {
       const shakeY = (Math.random() - 0.5) * shake;
       // Player is always in Left Lane
       const playerX = centerX - LANE_OFFSET;
-      drawCar(ctx, playerX, carY, carW, carH, carStyle, shakeX, shakeY);
+      if (assetsRef.current.playerCar) {
+          // Draw Shadow
+          ctx.fillStyle = 'rgba(0,0,0,0.4)';
+          ctx.beginPath();
+          ctx.ellipse(playerX + shakeX, carY + carH - 5 + shakeY, carW/1.4, 8, 0, 0, Math.PI * 2);
+          ctx.fill();
+          // Draw Image
+          ctx.drawImage(assetsRef.current.playerCar, playerX - carW/2 + shakeX, carY + shakeY, carW, carH);
+      } else {
+          drawCarFallback(ctx, playerX, carY, carW, carH, playerCarStyle, shakeX, shakeY);
+      }
       // Exhaust Smoke (Realistic)
       if (physics.state.throttle && !physics.state.blownEngine) {
           ctx.fillStyle = 'rgba(200, 200, 200, 0.3)';
@@ -355,7 +454,7 @@ export function RaceEngine() {
       }
       // --- SPEED LINES (Subtle) ---
       if (physics.state.speed > 28) { // > ~100 km/h
-          const speedFactor = (physics.state.speed - 28) / 50; 
+          const speedFactor = (physics.state.speed - 28) / 50;
           const lineCount = Math.floor(speedFactor * 10);
           ctx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
           ctx.lineWidth = 1;
@@ -375,8 +474,8 @@ export function RaceEngine() {
       }
       // --- WEATHER RENDERING ---
       if (weather === 'RAIN') {
-          ctx.strokeStyle = 'rgba(200, 200, 255, 0.3)';
-          ctx.lineWidth = 1;
+          ctx.strokeStyle = 'rgba(200, 200, 255, 0.5)'; // More visible rain
+          ctx.lineWidth = 1.5;
           ctx.beginPath();
           for (const drop of rainDrops) {
               ctx.moveTo(drop.x, drop.y);
@@ -403,7 +502,7 @@ export function RaceEngine() {
         cancelAnimationFrame(rafId);
         window.removeEventListener('resize', handleResize);
     };
-  }, [gameState, finishRace, ghostTelemetry, opponentName, launchEnabled, gameMode, weather, carStyle]);
+  }, [gameState, finishRace, ghostTelemetry, opponentName, launchEnabled, gameMode, weather, playerCarStyle, ghostCarStyle]);
   return (
     <div className="relative w-full h-full overflow-hidden bg-black">
       <canvas ref={canvasRef} className="block w-full h-full" />
@@ -438,8 +537,8 @@ export function RaceEngine() {
     </div>
   );
 }
-// Helper to draw car using SVG path data
-function drawCar(
+// Fallback renderer if image fails to load
+function drawCarFallback(
     ctx: CanvasRenderingContext2D,
     x: number,
     y: number,
@@ -457,15 +556,9 @@ function drawCar(
     ctx.beginPath();
     ctx.ellipse(cx, cy + h - 5, w/1.4, 8, 0, 0, Math.PI * 2);
     ctx.fill();
-    // Draw Image from Data URI
-    // Note: In a real game loop, we'd cache these images. 
-    // For this MVP, we'll draw simplified shapes if image loading is complex, 
-    // but let's try to draw the SVG shape manually for performance/simplicity 
-    // matching the "Realistic" requirement without loading external images every frame.
     // Body Base
     ctx.fillStyle = style.color;
     ctx.beginPath();
-    // Realistic car shape (Top-Rear view)
     ctx.moveTo(cx - hw + 5, cy);
     ctx.lineTo(cx + hw - 5, cy);
     ctx.lineTo(cx + hw, cy + h * 0.3);
@@ -483,17 +576,6 @@ function drawCar(
     ctx.lineTo(cx - hw + 12, cy + h * 0.7);
     ctx.closePath();
     ctx.fill();
-    // Rear Window
-    ctx.fillStyle = '#000';
-    ctx.globalAlpha = 0.8;
-    ctx.beginPath();
-    ctx.moveTo(cx - hw + 12, cy + h * 0.5);
-    ctx.lineTo(cx + hw - 12, cy + h * 0.5);
-    ctx.lineTo(cx + hw - 14, cy + h * 0.7);
-    ctx.lineTo(cx - hw + 14, cy + h * 0.7);
-    ctx.closePath();
-    ctx.fill();
-    ctx.globalAlpha = 1.0;
     // Tail Lights
     ctx.fillStyle = '#cc0000';
     ctx.fillRect(cx - hw + 5, cy + h - 10, 15, 5);

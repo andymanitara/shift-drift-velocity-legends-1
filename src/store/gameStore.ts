@@ -16,7 +16,9 @@ interface GameStore {
   lastRun: RunStats | null;
   isAudioEnabled: boolean;
   isHapticsEnabled: boolean;
+  // Ghost Data
   ghostTelemetry: RunTelemetry | null;
+  ghostVehicleId: string | null;
   opponentName: string | null;
   tutorialStep: number;
   // Actions
@@ -28,7 +30,7 @@ interface GameStore {
   setGameMode: (mode: GameMode) => void;
   toggleAudio: () => void;
   toggleHaptics: () => void;
-  setupGhostRace: (telemetry: RunTelemetry, name: string) => void;
+  setupGhostRace: (telemetry: RunTelemetry, vehicleId: string, name: string) => void;
   clearGhost: () => void;
   setTutorialStep: (step: number) => void;
 }
@@ -39,20 +41,34 @@ export const useGameStore = create<GameStore>((set) => ({
   isAudioEnabled: true,
   isHapticsEnabled: true,
   ghostTelemetry: null,
+  ghostVehicleId: null,
   opponentName: null,
   tutorialStep: 0,
   startGame: () => set({ gameState: 'RACING' }),
   startCountdown: () => set({ gameState: 'COUNTDOWN' }),
-  finishRace: (stats) => set({
+  finishRace: (stats) => set({ 
     gameState: 'FINISHED',
-    lastRun: stats
+    lastRun: stats 
   }),
-  resetToMenu: () => set({ gameState: 'MENU', ghostTelemetry: null, opponentName: null }),
+  resetToMenu: () => set({ 
+    gameState: 'MENU', 
+    ghostTelemetry: null, 
+    ghostVehicleId: null,
+    opponentName: null 
+  }),
   setGameState: (state) => set({ gameState: state }),
   setGameMode: (mode) => set({ gameMode: mode }),
   toggleAudio: () => set((state) => ({ isAudioEnabled: !state.isAudioEnabled })),
   toggleHaptics: () => set((state) => ({ isHapticsEnabled: !state.isHapticsEnabled })),
-  setupGhostRace: (telemetry, name) => set({ ghostTelemetry: telemetry, opponentName: name }),
-  clearGhost: () => set({ ghostTelemetry: null, opponentName: null }),
+  setupGhostRace: (telemetry, vehicleId, name) => set({ 
+    ghostTelemetry: telemetry, 
+    ghostVehicleId: vehicleId,
+    opponentName: name 
+  }),
+  clearGhost: () => set({ 
+    ghostTelemetry: null, 
+    ghostVehicleId: null,
+    opponentName: null 
+  }),
   setTutorialStep: (step) => set({ tutorialStep: step }),
 }));
