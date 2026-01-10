@@ -89,7 +89,8 @@ function runSetupCommands() {
     "bun add zod",
     "bun add canvas-confetti howler",
     "bun add @types/canvas-confetti",
-    "bun add -D @types/canvas-confetti @types/howler"
+    "bun add -D @types/canvas-confetti @types/howler",
+    "bun add date-fns"
 ];
     
     if (commands.length === 0) {
