@@ -9,6 +9,11 @@ export function HouseView() {
   const resetToMenu = useGameStore(s => s.resetToMenu);
   const user = useUserStore(s => s.user);
   if (!user) return null;
+  // Defensive accessors
+  const trophies = user.trophies || [];
+  const unlockedCars = user.unlockedCars || ['default'];
+  const houseTier = user.houseTier || 1;
+  const totalRaces = user.totalRaces || 0;
   return (
     <div className="h-full flex flex-col relative overflow-hidden bg-black">
       {/* Background Grid */}
@@ -23,7 +28,7 @@ export function HouseView() {
             <Home className="w-5 h-5 text-neon-blue" />
             MY CRIB
           </h1>
-          <span className="text-xs text-muted-foreground font-mono">TIER {user.houseTier} APARTMENT</span>
+          <span className="text-xs text-muted-foreground font-mono">TIER {houseTier} APARTMENT</span>
         </div>
       </header>
       <main className="flex-1 relative z-10 overflow-hidden p-4 w-full max-w-3xl mx-auto flex flex-col gap-6">
@@ -58,17 +63,17 @@ export function HouseView() {
         <div className="grid grid-cols-3 gap-3">
             <div className="bg-white/5 border border-white/10 rounded-lg p-3 flex flex-col items-center justify-center">
                 <Trophy className="w-5 h-5 text-yellow-500 mb-1" />
-                <span className="text-lg font-bold text-white">{user.trophies.length}</span>
+                <span className="text-lg font-bold text-white">{trophies.length}</span>
                 <span className="text-[10px] text-muted-foreground uppercase">Trophies</span>
             </div>
             <div className="bg-white/5 border border-white/10 rounded-lg p-3 flex flex-col items-center justify-center">
                 <Car className="w-5 h-5 text-neon-pink mb-1" />
-                <span className="text-lg font-bold text-white">{user.unlockedCars.length}</span>
+                <span className="text-lg font-bold text-white">{unlockedCars.length}</span>
                 <span className="text-[10px] text-muted-foreground uppercase">Cars</span>
             </div>
             <div className="bg-white/5 border border-white/10 rounded-lg p-3 flex flex-col items-center justify-center">
                 <Zap className="w-5 h-5 text-green-500 mb-1" />
-                <span className="text-lg font-bold text-white">{user.totalRaces}</span>
+                <span className="text-lg font-bold text-white">{totalRaces}</span>
                 <span className="text-[10px] text-muted-foreground uppercase">Races</span>
             </div>
         </div>
@@ -79,13 +84,13 @@ export function HouseView() {
           </h2>
           <ScrollArea className="flex-1 bg-black/20 rounded-xl border border-white/5 p-3">
             <div className="grid grid-cols-3 gap-3">
-              {user.trophies.length === 0 ? (
+              {trophies.length === 0 ? (
                 <div className="col-span-full text-center py-8 text-muted-foreground text-sm">
                   No trophies yet.
                   <br />Race to earn glory!
                 </div>
               ) : (
-                user.trophies.map((trophy) => (
+                trophies.map((trophy) => (
                   <motion.div
                     key={trophy.id}
                     initial={{ scale: 0.9, opacity: 0 }}

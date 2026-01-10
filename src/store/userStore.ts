@@ -19,6 +19,20 @@ interface UserStore {
   updateProfile: (name: string) => Promise<void>;
   equipCar: (carId: string) => Promise<void>;
 }
+// Helper to ensure user object has all required fields (handles legacy data)
+const sanitizeUser = (user: UserProfile): UserProfile => {
+  if (!user) return user;
+  return {
+    ...user,
+    trophies: Array.isArray(user.trophies) ? user.trophies : [],
+    unlockedCars: Array.isArray(user.unlockedCars) ? user.unlockedCars : ['default'],
+    houseTier: typeof user.houseTier === 'number' ? user.houseTier : 1,
+    tutorialCompleted: typeof user.tutorialCompleted === 'boolean' ? user.tutorialCompleted : false,
+    currency: typeof user.currency === 'number' ? user.currency : 0,
+    totalRaces: typeof user.totalRaces === 'number' ? user.totalRaces : 0,
+    bestTime: typeof user.bestTime === 'number' ? user.bestTime : Infinity,
+  };
+};
 export const useUserStore = create<UserStore>((set, get) => ({
   user: null,
   viewedProfile: null,
@@ -33,7 +47,7 @@ export const useUserStore = create<UserStore>((set, get) => ({
       if (storedId) {
         try {
           const user = await api<UserProfile>(`/api/users/${storedId}`);
-          set({ user, isLoading: false });
+          set({ user: sanitizeUser(user), isLoading: false });
           return;
         } catch (e) {
           console.warn('Failed to fetch stored user, creating new one');
@@ -41,7 +55,7 @@ export const useUserStore = create<UserStore>((set, get) => ({
       }
       const newUser = await api<UserProfile>('/api/auth/guest', { method: 'POST' });
       localStorage.setItem('vl_user_id', newUser.id);
-      set({ user: newUser, isLoading: false });
+      set({ user: sanitizeUser(newUser), isLoading: false });
     } catch (err) {
       console.error('Auth failed:', err);
       set({ error: 'Authentication failed', isLoading: false });
@@ -54,7 +68,7 @@ export const useUserStore = create<UserStore>((set, get) => ({
         method: 'POST',
         body: JSON.stringify(submission)
       });
-      set({ user: res.user, isLoading: false });
+      set({ user: sanitizeUser(res.user), isLoading: false });
     } catch (err) {
       console.error('Submission failed:', err);
       set({ error: 'Failed to submit race', isLoading: false });
@@ -82,7 +96,7 @@ export const useUserStore = create<UserStore>((set, get) => ({
     set({ isLoading: true });
     try {
       const profile = await api<UserProfile>(`/api/users/${id}`);
-      set({ viewedProfile: profile, isLoading: false });
+      set({ viewedProfile: sanitizeUser(profile), isLoading: false });
     } catch (err) {
       console.error('Profile fetch failed:', err);
       set({ error: 'Failed to load profile', isLoading: false });
@@ -98,7 +112,7 @@ export const useUserStore = create<UserStore>((set, get) => ({
         method: 'PATCH',
         body: JSON.stringify({ name })
       });
-      set({ user: updated, isLoading: false });
+      set({ user: sanitizeUser(updated), isLoading: false });
     } catch (err) {
       console.error('Update profile failed:', err);
       set({ error: 'Failed to update profile', isLoading: false });
@@ -113,7 +127,7 @@ export const useUserStore = create<UserStore>((set, get) => ({
         method: 'POST',
         body: JSON.stringify({ carId })
       });
-      set({ user: updated, isLoading: false });
+      set({ user: sanitizeUser(updated), isLoading: false });
       toast.success("Car equipped!");
     } catch (err) {
       console.error('Equip car failed:', err);
