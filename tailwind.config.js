@@ -38,6 +38,8 @@ export default {
             'lane-white': '#e5e5e5',
             'lane-yellow': '#fbbf24',
             'danger-red': '#ef4444',
+            'neon-blue': '#00F0FF',
+            'neon-pink': '#FF003C',
   			muted: {
   				DEFAULT: 'hsl(var(--muted))',
   				foreground: 'hsl(var(--muted-foreground))'
@@ -97,7 +99,9 @@ export default {
         boxShadow: {
             soft: '0 2px 15px -3px rgba(0, 0, 0, 0.07), 0 10px 20px -2px rgba(0, 0, 0, 0.04)',
             glow: '0 0 20px -5px rgba(255, 255, 255, 0.1)',
-            glass: '0 8px 32px 0 rgba(0, 0, 0, 0.37)'
+            glass: '0 8px 32px 0 rgba(0, 0, 0, 0.37)',
+            'neon-blue': '0 0 10px #00F0FF, 0 0 20px #00F0FF',
+            'neon-pink': '0 0 10px #FF003C, 0 0 20px #FF003C'
         },
         keyframes: {
             'fade-in': {

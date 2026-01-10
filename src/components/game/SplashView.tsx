@@ -44,14 +44,14 @@ export function SplashView() {
       >
         {/* Logo / Title */}
         <div className="text-center space-y-2">
-          <motion.h1 
+          <motion.h1
             className="text-6xl md:text-8xl font-display font-bold italic text-transparent bg-clip-text bg-gradient-to-r from-neon-blue to-white drop-shadow-[0_0_25px_rgba(0,240,255,0.5)]"
             animate={{ textShadow: ["0 0 20px #00F0FF", "0 0 40px #00F0FF", "0 0 20px #00F0FF"] }}
             transition={{ duration: 2, repeat: Infinity }}
           >
             VELOCITY
           </motion.h1>
-          <motion.h2 
+          <motion.h2
             className="text-4xl md:text-6xl font-display font-bold italic text-neon-pink drop-shadow-[0_0_15px_rgba(255,0,60,0.5)]"
             initial={{ x: -50, opacity: 0 }}
             animate={{ x: 0, opacity: 1 }}
@@ -63,7 +63,7 @@ export function SplashView() {
         {/* CTA */}
         <div className="h-20 flex items-center justify-center">
           {isEntering ? (
-            <motion.div 
+            <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               className="flex flex-col items-center gap-2 text-neon-blue"
@@ -76,7 +76,7 @@ export function SplashView() {
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.95 }}
             >
-              <Button 
+              <Button
                 onClick={handleEnter}
                 className="h-16 px-12 text-xl font-display italic uppercase tracking-widest btn-neon bg-black/50 backdrop-blur-md border-neon-blue/50 hover:bg-neon-blue/20"
               >

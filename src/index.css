@@ -111,4 +111,8 @@
   .glass-panel {
     @apply bg-black/60 backdrop-blur-md border border-white/10 shadow-xl;
   }
+  /* Restored Neon Button */
+  .btn-neon {
+    @apply relative inline-flex items-center justify-center px-8 py-3 overflow-hidden font-display font-bold text-white transition-all duration-300 bg-black border-2 border-neon-blue rounded-lg hover:bg-neon-blue/20 active:scale-95 disabled:opacity-50 disabled:pointer-events-none uppercase tracking-wider shadow-[0_0_15px_rgba(0,240,255,0.5)] hover:shadow-[0_0_25px_rgba(0,240,255,0.8)];
+  }
 }
