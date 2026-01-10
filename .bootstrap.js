@@ -93,7 +93,8 @@ function runSetupCommands() {
     "bun add date-fns",
     "bun add @radix-ui/react-switch",
     "bun add lucide-react",
-    "bun add clsx tailwind-merge"
+    "bun add clsx tailwind-merge",
+    "bun add react-router-dom"
 ];
     
     if (commands.length === 0) {
