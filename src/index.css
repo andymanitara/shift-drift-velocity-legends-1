@@ -34,7 +34,6 @@
     --sidebar-ring: 180 100% 50%;
   }
   .dark {
-    /* Same as root for this dark-themed game */
     --background: 0 0% 4%;
     --foreground: 0 0% 98%;
     --primary: 180 100% 50%;
@@ -82,6 +81,65 @@
   }
   ::-webkit-scrollbar-thumb {
     @apply bg-muted rounded-full;
+  }
+}
+@layer utilities {
+  /* Mobile Safe Area Utilities */
+  .pt-safe {
+    padding-top: env(safe-area-inset-top);
+  }
+  .pb-safe {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .h-safe {
+    height: 100vh; /* Fallback */
+    height: 100dvh;
+  }
+  .min-h-safe {
+    min-height: 100vh;
+    min-height: 100dvh;
+  }
+  /* Visual Effects */
+  .neon-grid {
+    background-size: 40px 40px;
+    background-image:
+      linear-gradient(to right, rgba(0, 240, 255, 0.05) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(0, 240, 255, 0.05) 1px, transparent 1px);
+    mask-image: radial-gradient(circle at center, black 40%, transparent 100%);
+  }
+  .hologram {
+    position: relative;
+    overflow: hidden;
+  }
+  .hologram::before {
+    content: " ";
+    display: block;
+    position: absolute;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    right: 0;
+    background: linear-gradient(
+      to bottom,
+      rgba(0, 240, 255, 0) 50%,
+      rgba(0, 240, 255, 0.1) 50%
+    );
+    background-size: 100% 4px;
+    z-index: 2;
+    pointer-events: none;
+  }
+  .hologram::after {
+    content: " ";
+    display: block;
+    position: absolute;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    right: 0;
+    background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
+    z-index: 2;
+    background-size: 100% 2px, 3px 100%;
+    pointer-events: none;
   }
 }
 @layer components {

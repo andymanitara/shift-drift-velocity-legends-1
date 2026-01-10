@@ -3,6 +3,16 @@ import type { Env } from './core-utils';
 import { UserEntity, LeaderboardEntity, GhostEntity } from "./entities";
 import { ok, bad, notFound, isStr } from './core-utils';
 import type { RaceSubmission, LeaderboardEntry, GhostData, DailyChallengeConfig } from "@shared/types";
+// Helper to get ISO Week ID (e.g., "2023-W45")
+function getWeekId() {
+  const now = new Date();
+  const d = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+  const dayNum = d.getUTCDay() || 7;
+  d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+  const year = d.getUTCFullYear();
+  const weekNo = Math.ceil((((d.getTime() - new Date(Date.UTC(year, 0, 1)).getTime()) / 86400000) + 1) / 7);
+  return `${year}-W${weekNo}`;
+}
 export function userRoutes(app: Hono<{ Bindings: Env }>) {
   // AUTH: Guest Login
   app.post('/api/auth/guest', async (c) => {
@@ -85,7 +95,6 @@ export function userRoutes(app: Hono<{ Bindings: Env }>) {
     if (!await userEntity.exists()) return notFound(c, 'User not found');
     // --- TUTORIAL MODE HANDLING ---
     if (body.mode === 'TUTORIAL') {
-      // Skip anti-cheat and leaderboards for tutorial
       const updatedUser = await userEntity.updateStats(body);
       return ok(c, { user: updatedUser, ghostId: null });
     }
@@ -116,17 +125,7 @@ export function userRoutes(app: Hono<{ Bindings: Env }>) {
       timeMs: body.timeMs,
       mode: body.mode || 'QUICK'
     });
-    // 3. Update Leaderboard
-    // Determine which leaderboard to update
-    let leaderboardId = 'global-alltime';
-    if (body.mode === 'DAILY') {
-      const dateStr = new Date().toISOString().split('T')[0];
-      leaderboardId = `daily-${dateStr}`;
-    } else if (body.mode === 'RANKED') {
-      // Could be weekly
-      leaderboardId = 'global-weekly';
-    }
-    const lbEntity = new LeaderboardEntity(c.env, leaderboardId);
+    // 3. Update Leaderboards
     const entry: LeaderboardEntry = {
       userId: body.userId,
       username: updatedUser.name,
@@ -135,12 +134,27 @@ export function userRoutes(app: Hono<{ Bindings: Env }>) {
       ghostId: ghostId,
       trophyCount: updatedUser.trophies.length
     };
-    await lbEntity.addScore(entry);
+    if (body.mode === 'DAILY') {
+      const dateStr = new Date().toISOString().split('T')[0];
+      const lbEntity = new LeaderboardEntity(c.env, `daily-${dateStr}`);
+      await lbEntity.addScore(entry);
+    } else {
+      // QUICK or RANKED -> Updates Global AND Weekly
+      const globalLb = new LeaderboardEntity(c.env, 'global-alltime');
+      await globalLb.addScore(entry);
+      const weeklyId = `global-weekly-${getWeekId()}`;
+      const weeklyLb = new LeaderboardEntity(c.env, weeklyId);
+      await weeklyLb.addScore(entry);
+    }
     return ok(c, { user: updatedUser, ghostId });
   });
   // GET LEADERBOARD
   app.get('/api/leaderboard/:id', async (c) => {
-    const id = c.req.param('id');
+    let id = c.req.param('id');
+    // Dynamic ID resolution for current weekly
+    if (id === 'global-weekly') {
+      id = `global-weekly-${getWeekId()}`;
+    }
     const lbEntity = new LeaderboardEntity(c.env, id);
     const state = await lbEntity.getState();
     // Add rank index
