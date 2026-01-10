@@ -10,9 +10,12 @@ export function RaceEngine() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const physicsRef = useRef(new PhysicsEngine());
   const telemetryRef = useRef<RunTelemetry>([]);
+  // Zustand selectors (primitive only)
   const gameState = useGameStore(s => s.gameState);
   const setGameState = useGameStore(s => s.setGameState);
   const finishRace = useGameStore(s => s.finishRace);
+  const ghostTelemetry = useGameStore(s => s.ghostTelemetry);
+  const opponentName = useGameStore(s => s.opponentName);
   const [countdown, setCountdown] = useState<number | null>(null);
   // Audio & Countdown Logic
   useEffect(() => {
@@ -136,10 +139,71 @@ export function RaceEngine() {
       ctx.lineTo(canvas.width, canvas.height);
       ctx.stroke();
       ctx.shadowBlur = 0;
-      // Draw Car (Player)
+      // Car Constants
       const carY = canvas.height - 150;
       const carW = 80;
       const carH = 120;
+      // --- GHOST RENDERING ---
+      if (ghostTelemetry && ghostTelemetry.length > 0 && gameState === 'RACING') {
+        const raceTime = now - physics.state.startTime;
+        let ghostDist = 0;
+        // Interpolate Ghost Distance
+        if (raceTime <= 0) {
+            ghostDist = 0;
+        } else {
+            const lastPt = ghostTelemetry[ghostTelemetry.length - 1];
+            if (raceTime >= lastPt.t) {
+                ghostDist = lastPt.d;
+            } else {
+                // Find surrounding points
+                // Simple linear scan is fast enough for small telemetry arrays (< 300 points)
+                const nextIdx = ghostTelemetry.findIndex(p => p.t >= raceTime);
+                if (nextIdx === 0) {
+                    ghostDist = ghostTelemetry[0].d;
+                } else if (nextIdx !== -1) {
+                    const prev = ghostTelemetry[nextIdx - 1];
+                    const next = ghostTelemetry[nextIdx];
+                    const ratio = (raceTime - prev.t) / (next.t - prev.t);
+                    ghostDist = prev.d + (next.d - prev.d) * ratio;
+                } else {
+                    ghostDist = lastPt.d;
+                }
+            }
+        }
+        // Calculate Screen Position
+        const relDist = ghostDist - physics.state.distance;
+        // Perspective Projection Logic
+        // Scale = 1.0 when relDist = 0
+        // Scale < 1.0 when relDist > 0 (ahead)
+        // Scale > 1.0 when relDist < 0 (behind)
+        // Using a simple inverse projection for pseudo-3D feel
+        const perspectiveStrength = 0.05;
+        const scale = 1 / (1 + relDist * perspectiveStrength);
+        // Only draw if visible (not too far, not too close/behind camera)
+        if (scale > 0.1 && scale < 5) {
+            const ghostY = horizonY + (carY - horizonY) * scale;
+            const ghostWidth = carW * scale;
+            const ghostHeight = carH * scale;
+            ctx.save();
+            ctx.globalAlpha = 0.4;
+            ctx.strokeStyle = '#00F0FF';
+            ctx.fillStyle = 'rgba(0, 240, 255, 0.1)';
+            ctx.lineWidth = 2 * scale;
+            // Ghost Body
+            ctx.fillRect(centerX - ghostWidth/2, ghostY, ghostWidth, ghostHeight);
+            ctx.strokeRect(centerX - ghostWidth/2, ghostY, ghostWidth, ghostHeight);
+            // Ghost Name
+            if (opponentName && scale > 0.3) {
+                ctx.globalAlpha = 0.8;
+                ctx.fillStyle = '#00F0FF';
+                ctx.font = `bold ${Math.max(10, 14 * scale)}px monospace`;
+                ctx.textAlign = 'center';
+                ctx.fillText(opponentName, centerX, ghostY - 10 * scale);
+            }
+            ctx.restore();
+        }
+      }
+      // --- PLAYER CAR RENDERING ---
       // Car Shadow
       ctx.fillStyle = 'rgba(0,0,0,0.5)';
       ctx.beginPath();
@@ -183,7 +247,7 @@ export function RaceEngine() {
         cancelAnimationFrame(rafId);
         window.removeEventListener('resize', handleResize);
     };
-  }, [gameState, finishRace]);
+  }, [gameState, finishRace, ghostTelemetry, opponentName]);
   return (
     <div className="relative w-full h-full overflow-hidden bg-black">
       <canvas ref={canvasRef} className="block w-full h-full" />

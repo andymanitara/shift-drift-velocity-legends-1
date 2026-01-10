@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { Play, Trophy, Settings, Lock, Volume2, VolumeX, User } from 'lucide-react';
+import { Play, Trophy, Settings, Lock, Volume2, VolumeX, User, Calendar } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { useGameStore } from '@/store/gameStore';
@@ -57,7 +57,7 @@ export function GarageView() {
       {/* Main Content */}
       <main className="flex-1 flex flex-col items-center justify-center relative z-10 px-4">
         {/* Car Visual */}
-        <motion.div
+        <motion.div 
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6 }}
@@ -70,7 +70,7 @@ export function GarageView() {
           </div>
         </motion.div>
         {/* Stats */}
-        <motion.div
+        <motion.div 
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ delay: 0.3, duration: 0.6 }}
@@ -98,20 +98,20 @@ export function GarageView() {
       </main>
       {/* Footer Actions */}
       <footer className="p-6 pb-8 z-10 space-y-3 max-w-md mx-auto w-full">
-        <motion.div
+        <motion.div 
           initial={{ y: 50, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
           transition={{ delay: 0.4 }}
         >
-          <Button
-            onClick={handleStart}
+          <Button 
+            onClick={handleStart} 
             className="w-full h-14 text-lg font-display italic uppercase tracking-wider btn-neon group"
           >
             <Play className="mr-2 w-5 h-5 fill-current group-hover:scale-110 transition-transform" />
             Quick Race
           </Button>
         </motion.div>
-        <motion.div
+        <motion.div 
           initial={{ y: 50, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
           transition={{ delay: 0.5 }}
@@ -125,9 +125,13 @@ export function GarageView() {
             <Trophy className="mr-2 w-4 h-4" />
             Leaderboard
           </Button>
-          <Button variant="outline" disabled className="h-12 border-white/10 bg-white/5 text-muted-foreground opacity-50">
-            <Lock className="mr-2 w-4 h-4" />
-            Daily Event
+          <Button 
+            onClick={handleLeaderboard}
+            variant="outline" 
+            className="h-12 border-white/10 bg-white/5 hover:bg-white/10 text-muted-foreground"
+          >
+            <Calendar className="mr-2 w-4 h-4" />
+            Daily Challenge
           </Button>
         </motion.div>
       </footer>

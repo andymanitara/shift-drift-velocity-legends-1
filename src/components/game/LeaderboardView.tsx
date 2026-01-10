@@ -1,19 +1,43 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowLeft, Trophy, Clock, User } from 'lucide-react';
+import { ArrowLeft, Trophy, Clock, User, PlayCircle, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useGameStore } from '@/store/gameStore';
 import { useUserStore } from '@/store/userStore';
+import { api } from '@/lib/api-client';
+import type { GhostData } from '@shared/types';
+import { toast } from 'sonner';
 export function LeaderboardView() {
   const resetToMenu = useGameStore(s => s.resetToMenu);
+  const setupGhostRace = useGameStore(s => s.setupGhostRace);
+  const startCountdown = useGameStore(s => s.startCountdown);
   const leaderboard = useUserStore(s => s.leaderboard);
   const fetchLeaderboard = useUserStore(s => s.fetchLeaderboard);
   const isLoading = useUserStore(s => s.isLoading);
   const currentUser = useUserStore(s => s.user);
+  const [loadingGhostId, setLoadingGhostId] = useState<string | null>(null);
   useEffect(() => {
     fetchLeaderboard();
   }, [fetchLeaderboard]);
+  const handleRaceGhost = async (ghostId: string, username: string) => {
+    if (!ghostId) return;
+    setLoadingGhostId(ghostId);
+    try {
+      const ghostData = await api<GhostData>(`/api/ghost/${ghostId}`);
+      if (ghostData && ghostData.telemetry) {
+        setupGhostRace(ghostData.telemetry, username);
+        startCountdown();
+      } else {
+        toast.error("Ghost data corrupted or missing");
+      }
+    } catch (err) {
+      console.error("Failed to load ghost", err);
+      toast.error("Failed to load ghost replay");
+    } finally {
+      setLoadingGhostId(null);
+    }
+  };
   return (
     <div className="min-h-screen bg-background flex flex-col relative overflow-hidden">
       {/* Background */}
@@ -75,7 +99,7 @@ export function LeaderboardView() {
                       </div>
                     </div>
                     <div className="flex items-center gap-4">
-                      <div className="text-right">
+                      <div className="text-right hidden sm:block">
                         <div className="font-mono font-bold text-white text-lg">
                           {(entry.timeMs / 1000).toFixed(3)}s
                         </div>
@@ -83,6 +107,23 @@ export function LeaderboardView() {
                           <Clock className="w-3 h-3" /> {new Date(entry.date).toLocaleDateString()}
                         </div>
                       </div>
+                      {entry.ghostId && entry.userId !== currentUser?.id && (
+                        <Button 
+                          size="sm" 
+                          variant="outline" 
+                          className="border-neon-blue/30 text-neon-blue hover:bg-neon-blue/10"
+                          onClick={() => handleRaceGhost(entry.ghostId!, entry.username)}
+                          disabled={loadingGhostId === entry.ghostId}
+                        >
+                          {loadingGhostId === entry.ghostId ? (
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                          ) : (
+                            <>
+                              <PlayCircle className="w-4 h-4 mr-1" /> VS
+                            </>
+                          )}
+                        </Button>
+                      )}
                     </div>
                   </motion.div>
                 ))
