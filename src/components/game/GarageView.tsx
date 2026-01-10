@@ -1,14 +1,18 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { Play, Trophy, Settings, Lock, Volume2, VolumeX } from 'lucide-react';
+import { Play, Trophy, Settings, Lock, Volume2, VolumeX, User } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { useGameStore } from '@/store/gameStore';
+import { useUserStore } from '@/store/userStore';
 import { audioManager } from '@/game/AudioManager';
 export function GarageView() {
   const startCountdown = useGameStore(s => s.startCountdown);
+  const setGameState = useGameStore(s => s.setGameState);
   const isAudioEnabled = useGameStore(s => s.isAudioEnabled);
   const toggleAudio = useGameStore(s => s.toggleAudio);
+  const user = useUserStore(s => s.user);
+  const isLoading = useUserStore(s => s.isLoading);
   const handleStart = async () => {
     await audioManager.resumeContext();
     startCountdown();
@@ -16,6 +20,9 @@ export function GarageView() {
   const handleToggleAudio = () => {
     toggleAudio();
     audioManager.toggleMute();
+  };
+  const handleLeaderboard = () => {
+    setGameState('LEADERBOARD');
   };
   return (
     <div className="min-h-screen bg-background flex flex-col relative overflow-hidden">
@@ -25,7 +32,18 @@ export function GarageView() {
       <header className="flex justify-between items-center p-6 z-10">
         <div className="flex flex-col">
           <h1 className="text-2xl font-display font-bold italic text-white">GARAGE</h1>
-          <span className="text-xs text-neon-blue font-mono">LEVEL 1 • ROOKIE</span>
+          <div className="flex items-center gap-2 text-xs text-neon-blue font-mono">
+            {isLoading ? (
+              <span className="animate-pulse">LOADING PROFILE...</span>
+            ) : (
+              <>
+                <User className="w-3 h-3" />
+                <span>{user?.name || 'GUEST'}</span>
+                <span className="text-muted-foreground">•</span>
+                <span>{user?.currency || 0} CR</span>
+              </>
+            )}
+          </div>
         </div>
         <div className="flex gap-2">
           <Button variant="ghost" size="icon" onClick={handleToggleAudio} className="text-muted-foreground hover:text-white">
@@ -39,7 +57,7 @@ export function GarageView() {
       {/* Main Content */}
       <main className="flex-1 flex flex-col items-center justify-center relative z-10 px-4">
         {/* Car Visual */}
-        <motion.div 
+        <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6 }}
@@ -52,7 +70,7 @@ export function GarageView() {
           </div>
         </motion.div>
         {/* Stats */}
-        <motion.div 
+        <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ delay: 0.3, duration: 0.6 }}
@@ -60,24 +78,21 @@ export function GarageView() {
         >
           <div className="space-y-1">
             <div className="flex justify-between text-xs uppercase tracking-wider text-muted-foreground">
-              <span>Top Speed</span>
-              <span className="text-white">180 KM/H</span>
+              <span>Best Time</span>
+              <span className="text-white font-mono">
+                {user?.bestTime && user.bestTime !== Infinity 
+                  ? `${(user.bestTime / 1000).toFixed(3)}s` 
+                  : '--'}
+              </span>
             </div>
-            <Progress value={45} className="h-1.5 bg-secondary/20" />
+            <Progress value={user?.bestTime && user.bestTime < 15000 ? 80 : 40} className="h-1.5 bg-secondary/20" />
           </div>
           <div className="space-y-1">
             <div className="flex justify-between text-xs uppercase tracking-wider text-muted-foreground">
-              <span>Acceleration</span>
-              <span className="text-white">4.2s</span>
+              <span>Total Races</span>
+              <span className="text-white">{user?.totalRaces || 0}</span>
             </div>
-            <Progress value={60} className="h-1.5 bg-secondary/20" />
-          </div>
-          <div className="space-y-1">
-            <div className="flex justify-between text-xs uppercase tracking-wider text-muted-foreground">
-              <span>Shift Window</span>
-              <span className="text-white">Normal</span>
-            </div>
-            <Progress value={70} className="h-1.5 bg-secondary/20" />
+            <Progress value={Math.min(100, (user?.totalRaces || 0) * 2)} className="h-1.5 bg-secondary/20" />
           </div>
         </motion.div>
       </main>
@@ -88,7 +103,7 @@ export function GarageView() {
           animate={{ y: 0, opacity: 1 }}
           transition={{ delay: 0.4 }}
         >
-          <Button 
+          <Button
             onClick={handleStart}
             className="w-full h-14 text-lg font-display italic uppercase tracking-wider btn-neon group"
           >
@@ -102,7 +117,11 @@ export function GarageView() {
           transition={{ delay: 0.5 }}
           className="grid grid-cols-2 gap-3"
         >
-          <Button variant="outline" className="h-12 border-white/10 bg-white/5 hover:bg-white/10 text-muted-foreground">
+          <Button 
+            onClick={handleLeaderboard}
+            variant="outline" 
+            className="h-12 border-white/10 bg-white/5 hover:bg-white/10 text-muted-foreground"
+          >
             <Trophy className="mr-2 w-4 h-4" />
             Leaderboard
           </Button>

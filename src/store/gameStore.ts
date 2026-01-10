@@ -1,10 +1,12 @@
 import { create } from 'zustand';
-export type GameState = 'MENU' | 'COUNTDOWN' | 'RACING' | 'FINISHED';
+import type { RunTelemetry } from '@shared/types';
+export type GameState = 'MENU' | 'COUNTDOWN' | 'RACING' | 'FINISHED' | 'LEADERBOARD';
 interface RunStats {
   timeMs: number;
   perfectShifts: number;
   maxSpeed: number;
   grade: 'S' | 'A' | 'B' | 'C' | null;
+  telemetry: RunTelemetry;
 }
 interface GameStore {
   gameState: GameState;

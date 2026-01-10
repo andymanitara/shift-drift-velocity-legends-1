@@ -1,41 +1,54 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { RotateCcw, Home, Share2, Award } from 'lucide-react';
+import { RotateCcw, Home, Share2, Award, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { useGameStore } from '@/store/gameStore';
+import { useUserStore } from '@/store/userStore';
 import { LineChart, Line, ResponsiveContainer, YAxis } from 'recharts';
 export function ResultsView() {
   const lastRun = useGameStore(s => s.lastRun);
   const resetToMenu = useGameStore(s => s.resetToMenu);
   const startCountdown = useGameStore(s => s.startCountdown);
+  const user = useUserStore(s => s.user);
+  const submitRace = useUserStore(s => s.submitRace);
+  const isSubmitting = useUserStore(s => s.isLoading);
+  const [hasSubmitted, setHasSubmitted] = useState(false);
+  useEffect(() => {
+    if (lastRun && user && !hasSubmitted) {
+      setHasSubmitted(true);
+      submitRace({
+        userId: user.id,
+        timeMs: lastRun.timeMs,
+        grade: lastRun.grade,
+        telemetry: lastRun.telemetry,
+        stats: {
+          perfectShifts: lastRun.perfectShifts,
+          maxSpeed: lastRun.maxSpeed
+        }
+      });
+    }
+  }, [lastRun, user, hasSubmitted, submitRace]);
   if (!lastRun) return null;
-  // Mock data for the chart since we don't store full telemetry yet
-  const mockChartData = [
-    { time: 0, rpm: 1000 },
-    { time: 1, rpm: 4000 },
-    { time: 2, rpm: 7000 },
-    { time: 3, rpm: 5000 }, // Shift
-    { time: 4, rpm: 6500 },
-    { time: 5, rpm: 8000 },
-    { time: 6, rpm: 6000 }, // Shift
-    { time: 7, rpm: 7500 },
-    { time: 8, rpm: 8500 },
-  ];
+  // Transform telemetry for chart
+  const chartData = lastRun.telemetry.map(p => ({
+    time: p.t,
+    rpm: p.rpm
+  }));
   const isWin = lastRun.grade === 'S' || lastRun.grade === 'A';
   return (
     <div className="min-h-screen bg-background flex flex-col items-center justify-center p-6 relative overflow-hidden">
       {/* Background Effects */}
       <div className="absolute inset-0 bg-gradient-to-b from-black via-background to-background z-0" />
       <div className={`absolute top-0 left-0 right-0 h-1/2 opacity-20 blur-3xl ${isWin ? 'bg-neon-blue' : 'bg-neon-pink'}`} />
-      <motion.div 
+      <motion.div
         initial={{ scale: 0.9, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
         className="relative z-10 w-full max-w-md space-y-8"
       >
         {/* Header Grade */}
         <div className="text-center space-y-2">
-          <motion.div 
+          <motion.div
             initial={{ y: -20, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
             transition={{ delay: 0.2 }}
@@ -43,7 +56,7 @@ export function ResultsView() {
           >
             Race Complete
           </motion.div>
-          <motion.div 
+          <motion.div
             initial={{ scale: 0.5, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
             transition={{ type: "spring", bounce: 0.5, delay: 0.3 }}
@@ -76,17 +89,29 @@ export function ResultsView() {
             </div>
             <span className="text-xl font-bold text-white">{lastRun.perfectShifts}</span>
           </div>
+          {/* Submission Status */}
+          <div className="flex items-center justify-center pt-2 h-8">
+            {isSubmitting ? (
+              <div className="flex items-center gap-2 text-xs text-neon-blue animate-pulse">
+                <Loader2 className="w-3 h-3 animate-spin" /> Saving Result...
+              </div>
+            ) : (
+              <div className="text-xs text-green-500 font-mono">
+                RESULT SAVED • +100 CR
+              </div>
+            )}
+          </div>
           {/* Mini Chart */}
           <div className="h-24 w-full pt-4 opacity-50">
             <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={mockChartData}>
+              <LineChart data={chartData}>
                 <YAxis domain={[0, 9000]} hide />
-                <Line 
-                  type="monotone" 
-                  dataKey="rpm" 
-                  stroke={isWin ? "#00F0FF" : "#FF003C"} 
-                  strokeWidth={2} 
-                  dot={false} 
+                <Line
+                  type="monotone"
+                  dataKey="rpm"
+                  stroke={isWin ? "#00F0FF" : "#FF003C"}
+                  strokeWidth={2}
+                  dot={false}
                 />
               </LineChart>
             </ResponsiveContainer>

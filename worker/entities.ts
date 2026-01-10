@@ -1,41 +1,86 @@
-/**
- * Minimal real-world demo: One Durable Object instance per entity (User, ChatBoard), with Indexes for listing.
- */
-import { IndexedEntity } from "./core-utils";
-import type { User, Chat, ChatMessage } from "@shared/types";
-import { MOCK_CHAT_MESSAGES, MOCK_CHATS, MOCK_USERS } from "@shared/mock-data";
-
-// USER ENTITY: one DO instance per user
-export class UserEntity extends IndexedEntity<User> {
+import { IndexedEntity, Entity } from "./core-utils";
+import type { UserProfile, LeaderboardEntry, GhostData, RaceSubmission } from "@shared/types";
+// USER ENTITY
+export class UserEntity extends IndexedEntity<UserProfile> {
   static readonly entityName = "user";
   static readonly indexName = "users";
-  static readonly initialState: User = { id: "", name: "" };
-  static seedData = MOCK_USERS;
+  static readonly initialState: UserProfile = { 
+    id: "", 
+    name: "",
+    bestTime: Infinity,
+    totalRaces: 0,
+    currency: 0,
+    unlockedCars: ['default']
+  };
+  async updateStats(result: RaceSubmission): Promise<UserProfile> {
+    return this.mutate(state => {
+      const isNewBest = result.timeMs < state.bestTime;
+      // Simple currency logic: 100 for finish, +500 for new best
+      const earned = 100 + (isNewBest && state.bestTime !== Infinity ? 500 : 0);
+      return {
+        ...state,
+        bestTime: Math.min(state.bestTime, result.timeMs),
+        totalRaces: state.totalRaces + 1,
+        currency: state.currency + earned
+      };
+    });
+  }
 }
-
-// CHAT BOARD ENTITY: one DO instance per chat board, stores its own messages
-export type ChatBoardState = Chat & { messages: ChatMessage[] };
-
-const SEED_CHAT_BOARDS: ChatBoardState[] = MOCK_CHATS.map(c => ({
-  ...c,
-  messages: MOCK_CHAT_MESSAGES.filter(m => m.chatId === c.id),
-}));
-
-export class ChatBoardEntity extends IndexedEntity<ChatBoardState> {
+// LEADERBOARD ENTITY
+// Stores top 100 scores for a specific leaderboard ID (e.g., "global-daily")
+export interface LeaderboardState {
+  id: string;
+  entries: LeaderboardEntry[];
+}
+export class LeaderboardEntity extends IndexedEntity<LeaderboardState> {
+  static readonly entityName = "leaderboard";
+  static readonly indexName = "leaderboards";
+  static readonly initialState: LeaderboardState = { id: "", entries: [] };
+  async addScore(entry: LeaderboardEntry): Promise<LeaderboardEntry[]> {
+    await this.mutate(state => {
+      // Check if user already has a better score
+      const existingIdx = state.entries.findIndex(e => e.userId === entry.userId);
+      let newEntries = [...state.entries];
+      if (existingIdx !== -1) {
+        if (state.entries[existingIdx].timeMs <= entry.timeMs) {
+          return state; // Existing score is better or equal
+        }
+        // Update existing score
+        newEntries[existingIdx] = entry;
+      } else {
+        // Add new score
+        newEntries.push(entry);
+      }
+      // Sort by time (ascending)
+      newEntries.sort((a, b) => a.timeMs - b.timeMs);
+      // Keep top 100
+      if (newEntries.length > 100) {
+        newEntries = newEntries.slice(0, 100);
+      }
+      return { ...state, entries: newEntries };
+    });
+    return (await this.getState()).entries;
+  }
+}
+// GHOST ENTITY
+// Stores telemetry data. ID is usually UUID.
+export class GhostEntity extends IndexedEntity<GhostData> {
+  static readonly entityName = "ghost";
+  static readonly indexName = "ghosts";
+  static readonly initialState: GhostData = { 
+    id: "", 
+    telemetry: [], 
+    vehicleId: "default",
+    userId: "",
+    timeMs: 0
+  };
+  async saveGhost(data: GhostData): Promise<void> {
+    await this.save(data);
+  }
+}
+// Kept for template compatibility
+export class ChatBoardEntity extends IndexedEntity<any> {
   static readonly entityName = "chat";
   static readonly indexName = "chats";
-  static readonly initialState: ChatBoardState = { id: "", title: "", messages: [] };
-  static seedData = SEED_CHAT_BOARDS;
-
-  async listMessages(): Promise<ChatMessage[]> {
-    const { messages } = await this.getState();
-    return messages;
-  }
-
-  async sendMessage(userId: string, text: string): Promise<ChatMessage> {
-    const msg: ChatMessage = { id: crypto.randomUUID(), chatId: this.id, userId, text, ts: Date.now() };
-    await this.mutate(s => ({ ...s, messages: [...s.messages, msg] }));
-    return msg;
-  }
+  static readonly initialState = { id: "", title: "", messages: [] };
 }
-

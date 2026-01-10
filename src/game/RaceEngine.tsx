@@ -5,9 +5,11 @@ import { InputController } from './InputController';
 import { HUD } from '@/components/ui/HUD';
 import { useGameStore } from '@/store/gameStore';
 import { audioManager } from './AudioManager';
+import type { RunTelemetry } from '@shared/types';
 export function RaceEngine() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const physicsRef = useRef(new PhysicsEngine());
+  const telemetryRef = useRef<RunTelemetry>([]);
   const gameState = useGameStore(s => s.gameState);
   const setGameState = useGameStore(s => s.setGameState);
   const finishRace = useGameStore(s => s.finishRace);
@@ -20,6 +22,7 @@ export function RaceEngine() {
       // Reset physics for new run
       physicsRef.current.reset();
       physicsRef.current.state.gear = 0; // Neutral for revving
+      telemetryRef.current = []; // Reset telemetry
       let count = 3;
       setCountdown(count);
       audioManager.playSfx('start');
@@ -53,27 +56,49 @@ export function RaceEngine() {
     if (!ctx) return;
     let rafId: number;
     let lastTime = performance.now();
+    let lastTelemetryTime = 0;
     const physics = physicsRef.current;
     const render = (now: number) => {
       const dt = (now - lastTime) / 1000;
       lastTime = now;
       // 1. Update Physics
-      // If in countdown, we still update to allow RPM revving, but distance won't increase if gear is 0
       physics.update(dt);
       // 2. Update Audio
       audioManager.updateEngine(physics.state.rpm);
-      // 3. Check End Condition (Only if RACING)
+      // 3. Record Telemetry (approx every 100ms)
+      if (gameState === 'RACING' && !physics.state.finished) {
+        if (now - lastTelemetryTime > 100) {
+          telemetryRef.current.push({
+            t: now - physics.state.startTime,
+            rpm: physics.state.rpm,
+            speed: physics.state.speed,
+            gear: physics.state.gear,
+            d: physics.state.distance
+          });
+          lastTelemetryTime = now;
+        }
+      }
+      // 4. Check End Condition (Only if RACING)
       if (gameState === 'RACING' && physics.state.finished) {
         audioManager.playSfx('finish');
+        // Final telemetry point
+        telemetryRef.current.push({
+          t: physics.state.finishTime,
+          rpm: physics.state.rpm,
+          speed: physics.state.speed,
+          gear: physics.state.gear,
+          d: physics.state.distance
+        });
         finishRace({
             timeMs: physics.state.finishTime,
             perfectShifts: physics.state.perfectShifts,
             maxSpeed: physics.state.speed,
-            grade: calculateGrade(physics.state.finishTime)
+            grade: calculateGrade(physics.state.finishTime),
+            telemetry: telemetryRef.current
         });
         return; // Stop loop
       }
-      // 4. Render
+      // 5. Render
       // Clear
       ctx.fillStyle = '#0A0A0A';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -167,7 +192,7 @@ export function RaceEngine() {
       {/* Countdown Overlay */}
       <AnimatePresence>
         {countdown !== null && (
-          <motion.div 
+          <motion.div
             key={countdown}
             initial={{ scale: 0.5, opacity: 0 }}
             animate={{ scale: 1.5, opacity: 1 }}

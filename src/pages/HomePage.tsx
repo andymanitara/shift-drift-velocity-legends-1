@@ -1,17 +1,23 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useGameStore } from '@/store/gameStore';
+import { useUserStore } from '@/store/userStore';
 import { RaceEngine } from '@/game/RaceEngine';
 import { GarageView } from '@/components/game/GarageView';
 import { ResultsView } from '@/components/game/ResultsView';
+import { LeaderboardView } from '@/components/game/LeaderboardView';
 import { AppLayout } from '@/components/layout/AppLayout';
 export function HomePage() {
   const gameState = useGameStore(s => s.gameState);
+  const initAuth = useUserStore(s => s.initAuth);
+  useEffect(() => {
+    initAuth();
+  }, [initAuth]);
   return (
     <AppLayout container={false} className="bg-background h-screen overflow-hidden">
       <AnimatePresence mode="wait">
         {gameState === 'MENU' && (
-          <motion.div 
+          <motion.div
             key="menu"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -22,7 +28,7 @@ export function HomePage() {
           </motion.div>
         )}
         {(gameState === 'COUNTDOWN' || gameState === 'RACING') && (
-          <motion.div 
+          <motion.div
             key="race"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -33,7 +39,7 @@ export function HomePage() {
           </motion.div>
         )}
         {gameState === 'FINISHED' && (
-          <motion.div 
+          <motion.div
             key="results"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -41,6 +47,17 @@ export function HomePage() {
             className="h-full"
           >
             <ResultsView />
+          </motion.div>
+        )}
+        {gameState === 'LEADERBOARD' && (
+          <motion.div
+            key="leaderboard"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="h-full"
+          >
+            <LeaderboardView />
           </motion.div>
         )}
       </AnimatePresence>
