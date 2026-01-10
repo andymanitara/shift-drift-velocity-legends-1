@@ -64,6 +64,18 @@ export function HUD({ physics }: HUDProps) {
             streakRef.current.style.opacity = '0';
         }
       }
+      // Launch Zone Reactive Feedback
+      if (launchZoneRef.current) {
+          if (state.rpm >= PHYSICS_CONSTANTS.LAUNCH_WINDOW_MIN && state.rpm <= PHYSICS_CONSTANTS.LAUNCH_WINDOW_MAX) {
+              launchZoneRef.current.className = "absolute w-full bg-green-500/80 shadow-[0_0_15px_rgba(34,197,94,0.8)] transition-all duration-75";
+              const textSpan = launchZoneRef.current.querySelector('span');
+              if (textSpan) textSpan.style.transform = "translateY(-50%) scale(1.2)";
+          } else {
+              launchZoneRef.current.className = "absolute w-full bg-blue-500/50 transition-all duration-300";
+              const textSpan = launchZoneRef.current.querySelector('span');
+              if (textSpan) textSpan.style.transform = "translateY(-50%) scale(1)";
+          }
+      }
       // Feedback System
       if (state.feedback && state.feedback.id > lastFeedbackIdRef.current) {
         lastFeedbackIdRef.current = state.feedback.id;
@@ -102,7 +114,7 @@ export function HUD({ physics }: HUDProps) {
       </div>
       {/* Streak Counter */}
       <div 
-        ref={streakRef} 
+        ref={streakRef}
         className="absolute top-[20%] left-1/2 -translate-x-1/2 -translate-y-1/2 text-5xl font-display font-bold italic text-neon-pink drop-shadow-[0_0_15px_rgba(255,0,60,0.8)] opacity-0 transition-opacity duration-300 pointer-events-none whitespace-nowrap"
       >
         STREAK x2
@@ -132,17 +144,17 @@ export function HUD({ physics }: HUDProps) {
       </div>
       {/* RPM Bar (Right Edge) */}
       <div className="absolute right-0 top-0 bottom-0 w-4 bg-black/80 border-l border-white/10">
-        {/* Launch Zone Marker (Blue) - Only visible during countdown */}
+        {/* Launch Zone Marker (Blue/Green) - Only visible during countdown */}
         <div 
             ref={launchZoneRef}
-            className="absolute w-full bg-blue-500/50 transition-opacity duration-300"
+            className="absolute w-full bg-blue-500/50 transition-all duration-300"
             style={{ 
                 bottom: `${(PHYSICS_CONSTANTS.LAUNCH_WINDOW_MIN / PHYSICS_CONSTANTS.MAX_RPM) * 100}%`,
                 height: `${((PHYSICS_CONSTANTS.LAUNCH_WINDOW_MAX - PHYSICS_CONSTANTS.LAUNCH_WINDOW_MIN) / PHYSICS_CONSTANTS.MAX_RPM) * 100}%`,
                 opacity: 0
             }}
         >
-            <span className="absolute right-6 top-1/2 -translate-y-1/2 text-[8px] text-blue-400 font-bold whitespace-nowrap tracking-widest">LAUNCH</span>
+            <span className="absolute right-6 top-1/2 -translate-y-1/2 text-[8px] text-blue-400 font-bold whitespace-nowrap tracking-widest transition-transform duration-75">LAUNCH</span>
         </div>
         {/* Perfect Zone Marker (Green) */}
         <div 
@@ -161,7 +173,7 @@ export function HUD({ physics }: HUDProps) {
         />
         {/* The Bar */}
         <div 
-            ref={rpmBarRef} 
+            ref={rpmBarRef}
             className="absolute bottom-0 left-0 right-0 bg-white transition-all duration-75 ease-linear"
             style={{ height: '0%' }}
         />

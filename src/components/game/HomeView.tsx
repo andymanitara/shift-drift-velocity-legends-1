@@ -7,8 +7,9 @@ import { useUserStore } from '@/store/userStore';
 import { audioManager } from '@/game/AudioManager';
 import { toast } from 'sonner';
 import { api } from '@/lib/api-client';
-import type { LeaderboardEntry, GhostData } from '@shared/types';
+import type { LeaderboardEntry, GhostData, UserProfile } from '@shared/types';
 import { SettingsDialog } from './SettingsDialog';
+import { useSearchParams } from 'react-router-dom';
 export function HomeView() {
   const startCountdown = useGameStore(s => s.startCountdown);
   const setGameState = useGameStore(s => s.setGameState);
@@ -21,30 +22,69 @@ export function HomeView() {
   const fetchDailyConfig = useUserStore(s => s.fetchDailyConfig);
   const clearViewedProfile = useUserStore(s => s.clearViewedProfile);
   const [startingRace, setStartingRace] = useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
   useEffect(() => {
     fetchDailyConfig();
     clearViewedProfile(); // Ensure we are not viewing someone else when on home
   }, [fetchDailyConfig, clearViewedProfile]);
+  // Handle Challenge Link
+  useEffect(() => {
+    const challengeId = searchParams.get('challenge');
+    if (challengeId) {
+        const loadChallenge = async () => {
+            try {
+                // We don't auto-start audio here as it requires interaction
+                const ghost = await api<GhostData>(`/api/ghost/${challengeId}`);
+                if (ghost && ghost.telemetry) {
+                    let challengerName = "Challenger";
+                    try {
+                        const profile = await api<UserProfile>(`/api/users/${ghost.userId}`);
+                        challengerName = profile.name;
+                    } catch (e) {
+                        // ignore
+                    }
+                    setupGhostRace(ghost.telemetry, ghost.vehicleId || 'default', `Challenger: ${challengerName}`);
+                    setGameMode('QUICK');
+                    toast.success(`Challenge Accepted: Racing vs ${challengerName}`);
+                    // Clear param
+                    setSearchParams(params => {
+                        params.delete('challenge');
+                        return params;
+                    });
+                }
+            } catch (e) {
+                console.error("Failed to load challenge", e);
+                toast.error("Invalid or expired challenge link");
+            }
+        };
+        loadChallenge();
+    }
+  }, [searchParams, setSearchParams, setupGhostRace, setGameMode]);
   const handleStart = async () => {
     setStartingRace(true);
     setGameMode('QUICK');
     await audioManager.resumeContext();
     try {
-      if (user?.bestGhostId) {
-        try {
-          const ghost = await api<GhostData>(`/api/ghost/${user.bestGhostId}`);
-          if (ghost && ghost.telemetry) {
-            setupGhostRace(ghost.telemetry, ghost.vehicleId || 'default', "Personal Best");
-            toast.info("Racing against your Personal Best!");
+      // If we already have a ghost setup (e.g. from challenge link), use it
+      // Otherwise check for PB
+      const currentGhost = useGameStore.getState().ghostTelemetry;
+      if (!currentGhost) {
+          if (user?.bestGhostId) {
+            try {
+              const ghost = await api<GhostData>(`/api/ghost/${user.bestGhostId}`);
+              if (ghost && ghost.telemetry) {
+                setupGhostRace(ghost.telemetry, ghost.vehicleId || 'default', "Personal Best");
+                toast.info("Racing against your Personal Best!");
+              } else {
+                clearGhost();
+              }
+            } catch (e) {
+              console.warn("Failed to load PB ghost", e);
+              clearGhost();
+            }
           } else {
             clearGhost();
           }
-        } catch (e) {
-          console.warn("Failed to load PB ghost", e);
-          clearGhost();
-        }
-      } else {
-        clearGhost();
       }
     } catch (e) {
       console.error("Error starting race", e);
@@ -114,12 +154,12 @@ export function HomeView() {
       {/* Main Content - CTAs */}
       <main className="flex-1 flex flex-col items-center justify-center relative z-20 px-6 gap-6 w-full max-w-md mx-auto">
         {/* Quick Race - Primary CTA */}
-        <motion.div
+        <motion.div 
           initial={{ scale: 0.9, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
           className="w-full"
         >
-          <Button
+          <Button 
             onClick={handleStart}
             disabled={startingRace}
             className="w-full h-24 text-2xl font-display italic uppercase tracking-widest btn-primary shadow-glow"
@@ -129,7 +169,9 @@ export function HomeView() {
             ) : (
                 <div className="flex flex-col items-center">
                     <span className="flex items-center gap-2"><Play className="w-6 h-6 fill-current" /> QUICK RACE</span>
-                    <span className="text-[10px] font-mono opacity-70 tracking-normal mt-1 text-gray-600">VS PERSONAL BEST</span>
+                    <span className="text-[10px] font-mono opacity-70 tracking-normal mt-1 text-gray-600">
+                        {useGameStore.getState().ghostTelemetry ? "VS CHALLENGER" : "VS PERSONAL BEST"}
+                    </span>
                 </div>
             )}
           </Button>
@@ -142,7 +184,7 @@ export function HomeView() {
                 animate={{ x: 0, opacity: 1 }}
                 transition={{ delay: 0.1 }}
             >
-                <Button
+                <Button 
                     onClick={handleDaily}
                     disabled={startingRace || !isTutorialComplete}
                     variant="outline"
@@ -170,7 +212,7 @@ export function HomeView() {
                 animate={{ x: 0, opacity: 1 }}
                 transition={{ delay: 0.2 }}
             >
-                <Button
+                <Button 
                     onClick={() => setGameState('LEADERBOARD')}
                     variant="outline"
                     className="w-full h-20 border-gray-600 bg-gray-800 hover:bg-gray-700 text-white flex flex-col items-center justify-center gap-1"

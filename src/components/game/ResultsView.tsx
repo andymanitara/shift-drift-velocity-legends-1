@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { motion } from 'framer-motion';
-import { RotateCcw, Home, Share2, Award, Loader2, CheckCircle, Swords, AlertTriangle, Car } from 'lucide-react';
+import { RotateCcw, Home, Share2, Award, Loader2, CheckCircle, Swords, AlertTriangle, Car, Link as LinkIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { useGameStore } from '@/store/gameStore';
@@ -20,6 +20,7 @@ export function ResultsView() {
   const isSubmitting = useUserStore(s => s.isLoading);
   const [hasSubmitted, setHasSubmitted] = useState(false);
   const [newUnlock, setNewUnlock] = useState<string | null>(null);
+  const [submittedGhostId, setSubmittedGhostId] = useState<string | null>(null);
   const initialCarCount = useRef(user?.unlockedCars?.length || 0);
   useEffect(() => {
     if (lastRun && user && !hasSubmitted) {
@@ -35,7 +36,8 @@ export function ResultsView() {
           maxSpeed: lastRun.maxSpeed
         },
         mode: gameMode
-      }).then(() => {
+      }).then((ghostId) => {
+        if (ghostId) setSubmittedGhostId(ghostId);
         // Check for unlocks after submission completes
         const currentUser = useUserStore.getState().user;
         if (currentUser && currentUser.unlockedCars.length > initialCarCount.current) {
@@ -75,12 +77,16 @@ export function ResultsView() {
   const handleShare = async () => {
     if (!lastRun) return;
     const time = (lastRun.timeMs / 1000).toFixed(3);
-    const text = lastRun.blownEngine 
+    let text = lastRun.blownEngine
         ? `I blew my engine in Velocity Legends! 💥🏎️`
         : `I just ran a ${time}s in Velocity Legends! Can you beat my time? 🏎️💨`;
+    if (submittedGhostId) {
+        const url = `${window.location.origin}/?challenge=${submittedGhostId}`;
+        text += `\n\nRace my ghost: ${url}`;
+    }
     try {
       await navigator.clipboard.writeText(text);
-      toast.success("Result copied to clipboard!");
+      toast.success(submittedGhostId ? "Challenge Link copied!" : "Result copied!");
     } catch (err) {
       toast.error("Failed to copy result");
     }
@@ -114,14 +120,14 @@ export function ResultsView() {
       {/* Background Effects */}
       <div className="absolute inset-0 bg-gradient-to-b from-black via-background to-background z-0" />
       <div className={`absolute top-0 left-0 right-0 h-1/2 opacity-20 blur-3xl ${isBlown ? 'bg-red-600' : (isWin || isTutorial ? 'bg-neon-blue' : 'bg-neon-pink')}`} />
-      <motion.div
+      <motion.div 
         initial={{ scale: 0.9, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
         className="relative z-10 w-full max-w-md space-y-8"
       >
         {/* Header Grade */}
         <div className="text-center space-y-2">
-          <motion.div
+          <motion.div 
             initial={{ y: -20, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
             transition={{ delay: 0.2 }}
@@ -181,7 +187,7 @@ export function ResultsView() {
           </div>
           {/* Comparison Block */}
           {comparison && (
-            <motion.div
+            <motion.div 
                 initial={{ opacity: 0, height: 0 }}
                 animate={{ opacity: 1, height: 'auto' }}
                 className="bg-white/5 rounded-lg p-3 flex items-center justify-between border border-white/5"
@@ -221,12 +227,12 @@ export function ResultsView() {
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={chartData}>
                 <YAxis domain={[0, 9000]} hide />
-                <Line
-                  type="monotone"
-                  dataKey="rpm"
-                  stroke={isBlown ? "#DC2626" : (isWin || isTutorial ? "#00F0FF" : "#FF003C")}
-                  strokeWidth={2}
-                  dot={false}
+                <Line 
+                  type="monotone" 
+                  dataKey="rpm" 
+                  stroke={isBlown ? "#DC2626" : (isWin || isTutorial ? "#00F0FF" : "#FF003C")} 
+                  strokeWidth={2} 
+                  dot={false} 
                 />
               </LineChart>
             </ResponsiveContainer>
@@ -251,8 +257,8 @@ export function ResultsView() {
                   Home
                 </Button>
                 <Button onClick={handleShare} variant="outline" className="h-12 border-white/10 bg-white/5 hover:bg-white/10 text-white">
-                  <Share2 className="mr-2 w-4 h-4" />
-                  Share
+                  {submittedGhostId ? <LinkIcon className="mr-2 w-4 h-4" /> : <Share2 className="mr-2 w-4 h-4" />}
+                  {submittedGhostId ? 'Challenge' : 'Share'}
                 </Button>
               </div>
             </>

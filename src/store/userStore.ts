@@ -11,7 +11,7 @@ interface UserStore {
   error: string | null;
   // Actions
   initAuth: () => Promise<void>;
-  submitRace: (submission: RaceSubmission) => Promise<void>;
+  submitRace: (submission: RaceSubmission) => Promise<string | null>;
   fetchLeaderboard: (id: string) => Promise<void>;
   fetchDailyConfig: () => Promise<void>;
   fetchUserProfile: (id: string) => Promise<void>;
@@ -70,9 +70,11 @@ export const useUserStore = create<UserStore>((set, get) => ({
         body: JSON.stringify(submission)
       });
       set({ user: sanitizeUser(res.user), isLoading: false });
+      return res.ghostId;
     } catch (err) {
       console.error('Submission failed:', err);
       set({ error: 'Failed to submit race', isLoading: false });
+      return null;
     }
   },
   fetchLeaderboard: async (id) => {

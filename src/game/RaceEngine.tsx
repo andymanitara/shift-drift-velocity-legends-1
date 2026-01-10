@@ -171,7 +171,7 @@ export function RaceEngine() {
     const physics = physicsRef.current;
     // Weather State
     const rainDrops: { x: number, y: number, speed: number, len: number }[] = [];
-    if (weather === 'RAIN') {
+    if (weather === 'RAIN' || weather === 'NEON_STORM') {
         for (let i = 0; i < 150; i++) {
             rainDrops.push({
                 x: Math.random() * canvas.width,
@@ -254,22 +254,26 @@ export function RaceEngine() {
       // Apply Camera Transform
       ctx.save();
       ctx.translate(0, cameraOffsetRef.current + shakeY);
-      // Clear & Background
-      if (assetsRef.current.trackPattern) {
-        ctx.fillStyle = assetsRef.current.trackPattern;
-      } else {
-        ctx.fillStyle = '#1a1a1a'; // Fallback Asphalt
-      }
-      // Draw Track Background
-      ctx.fillRect(0, -50, canvas.width, canvas.height + 100); // Oversize for shake
-      const centerX = canvas.width / 2;
       const horizonY = canvas.height * 0.2;
-      const scrollOffset = (physics.state.distance * 100) % 200;
-      // Lane Configuration
-      const LANE_OFFSET = 60; // Distance from center for each lane
+      // --- SKY RENDERING ---
+      if (weather === 'NEON_STORM') {
+          const grad = ctx.createLinearGradient(0, 0, 0, horizonY);
+          grad.addColorStop(0, '#0f0014'); // Dark purple
+          grad.addColorStop(1, '#2d0036'); // Lighter purple
+          ctx.fillStyle = grad;
+      } else {
+          // Clear Night Sky
+          ctx.fillStyle = '#0a0a0a';
+      }
+      ctx.fillRect(0, -50, canvas.width, horizonY + 50); // Fill top part
+      // --- GROUND RENDERING ---
       // Grass/Dirt on sides
       ctx.fillStyle = '#2d3748'; // Dark dirt/grass
       ctx.fillRect(0, horizonY, canvas.width, canvas.height - horizonY);
+      const centerX = canvas.width / 2;
+      const scrollOffset = (physics.state.distance * 100) % 200;
+      // Lane Configuration
+      const LANE_OFFSET = 60; // Distance from center for each lane
       // Track Surface (Perspective Trapezoid)
       ctx.save();
       ctx.beginPath();
@@ -510,8 +514,9 @@ export function RaceEngine() {
           }
       }
       // --- WEATHER RENDERING ---
-      if (weather === 'RAIN') {
-          ctx.strokeStyle = 'rgba(200, 200, 255, 0.5)'; // More visible rain
+      if (weather === 'RAIN' || weather === 'NEON_STORM') {
+          const isStorm = weather === 'NEON_STORM';
+          ctx.strokeStyle = isStorm ? 'rgba(200, 0, 255, 0.6)' : 'rgba(200, 200, 255, 0.5)'; // Purple rain for storm
           ctx.lineWidth = 1.5;
           ctx.beginPath();
           for (const drop of rainDrops) {
@@ -525,6 +530,14 @@ export function RaceEngine() {
               }
           }
           ctx.stroke();
+          // Lightning Effect
+          if (isStorm) {
+             // Random lightning flash
+             if (Math.random() < 0.005) { // Low probability per frame
+                 ctx.fillStyle = `rgba(255, 255, 255, ${Math.random() * 0.3 + 0.1})`;
+                 ctx.fillRect(0, 0, canvas.width, canvas.height);
+             }
+          }
       }
       // Restore Camera Transform
       ctx.restore();
