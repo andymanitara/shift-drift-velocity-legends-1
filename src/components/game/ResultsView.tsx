@@ -7,6 +7,7 @@ import { useGameStore } from '@/store/gameStore';
 import { useUserStore } from '@/store/userStore';
 import { LineChart, Line, ResponsiveContainer, YAxis } from 'recharts';
 import confetti from 'canvas-confetti';
+import { toast } from 'sonner';
 export function ResultsView() {
   const lastRun = useGameStore(s => s.lastRun);
   const resetToMenu = useGameStore(s => s.resetToMenu);
@@ -28,7 +29,7 @@ export function ResultsView() {
           perfectShifts: lastRun.perfectShifts,
           maxSpeed: lastRun.maxSpeed
         },
-        mode: gameMode // Now compatible with updated RaceSubmission type
+        mode: gameMode
       });
     }
   }, [lastRun, user, hasSubmitted, submitRace, gameMode]);
@@ -59,6 +60,17 @@ export function ResultsView() {
       frame();
     }
   }, [lastRun, gameMode]);
+  const handleShare = async () => {
+    if (!lastRun) return;
+    const time = (lastRun.timeMs / 1000).toFixed(3);
+    const text = `I just ran a ${time}s in Velocity Legends! Can you beat my time? 🏎️💨`;
+    try {
+      await navigator.clipboard.writeText(text);
+      toast.success("Result copied to clipboard!");
+    } catch (err) {
+      toast.error("Failed to copy result");
+    }
+  };
   if (!lastRun) return null;
   // Transform telemetry for chart
   const chartData = lastRun.telemetry.map(p => ({
@@ -144,12 +156,12 @@ export function ResultsView() {
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={chartData}>
                 <YAxis domain={[0, 9000]} hide />
-                <Line
-                  type="monotone"
-                  dataKey="rpm"
-                  stroke={isWin || isTutorial ? "#00F0FF" : "#FF003C"}
-                  strokeWidth={2}
-                  dot={false}
+                <Line 
+                  type="monotone" 
+                  dataKey="rpm" 
+                  stroke={isWin || isTutorial ? "#00F0FF" : "#FF003C"} 
+                  strokeWidth={2} 
+                  dot={false} 
                 />
               </LineChart>
             </ResponsiveContainer>
@@ -173,7 +185,7 @@ export function ResultsView() {
                   <Home className="mr-2 w-4 h-4" />
                   Garage
                 </Button>
-                <Button variant="outline" className="h-12 border-white/10 bg-white/5 hover:bg-white/10 text-white">
+                <Button onClick={handleShare} variant="outline" className="h-12 border-white/10 bg-white/5 hover:bg-white/10 text-white">
                   <Share2 className="mr-2 w-4 h-4" />
                   Share
                 </Button>

@@ -15,6 +15,7 @@ export function userRoutes(app: Hono<{ Bindings: Env }>) {
       totalRaces: 0,
       currency: 0,
       unlockedCars: ['default'],
+      equippedCarId: 'default',
       trophies: [],
       houseTier: 1,
       tutorialCompleted: false
@@ -39,6 +40,20 @@ export function userRoutes(app: Hono<{ Bindings: Env }>) {
     if (!await userEntity.exists()) return notFound(c, 'User not found');
     const updated = await userEntity.updateProfile(name);
     return ok(c, updated);
+  });
+  // EQUIP CAR
+  app.post('/api/users/:id/equip', async (c) => {
+    const id = c.req.param('id');
+    const { carId } = await c.req.json<{ carId: string }>();
+    if (!carId) return bad(c, 'Car ID required');
+    const userEntity = new UserEntity(c.env, id);
+    if (!await userEntity.exists()) return notFound(c, 'User not found');
+    try {
+      const updated = await userEntity.equipCar(carId);
+      return ok(c, updated);
+    } catch (e) {
+      return bad(c, e instanceof Error ? e.message : 'Failed to equip car');
+    }
   });
   // GET DAILY CHALLENGE CONFIG
   app.get('/api/daily-challenge', async (c) => {
@@ -96,7 +111,7 @@ export function userRoutes(app: Hono<{ Bindings: Env }>) {
     await ghostEntity.saveGhost({
       id: ghostId,
       telemetry: body.telemetry,
-      vehicleId: 'default',
+      vehicleId: updatedUser.equippedCarId || 'default',
       userId: body.userId,
       timeMs: body.timeMs,
       mode: body.mode || 'QUICK'

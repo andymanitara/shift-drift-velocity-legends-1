@@ -5,7 +5,7 @@ const TROPHIES: Record<string, Omit<Trophy, 'dateEarned'>> = {
   'first_win': { id: 'first_win', name: 'Rookie Win', description: 'Complete your first race', icon: '🏁', condition: 'Finish 1 race' },
   'sub_10': { id: 'sub_10', name: 'Speed Demon', description: 'Finish in under 10 seconds', icon: '⚡', condition: 'Time < 10s' },
   'perfect_run': { id: 'perfect_run', name: 'Perfectionist', description: 'Hit 5 perfect shifts in one race', icon: '💎', condition: '5+ Perfect Shifts' },
-  'veteran': { id: 'veteran', name: 'Veteran', description: 'Complete 10 races', icon: '🎖���', condition: '10 Races' },
+  'veteran': { id: 'veteran', name: 'Veteran', description: 'Complete 10 races', icon: '🎖️', condition: '10 Races' },
   'daily_warrior': { id: 'daily_warrior', name: 'Daily Warrior', description: 'Complete a Daily Challenge', icon: '📅', condition: 'Finish Daily Mode' }
 };
 // USER ENTITY
@@ -19,6 +19,7 @@ export class UserEntity extends IndexedEntity<UserProfile> {
     totalRaces: 0,
     currency: 0,
     unlockedCars: ['default'],
+    equippedCarId: 'default',
     trophies: [],
     houseTier: 1,
     tutorialCompleted: false
@@ -27,24 +28,29 @@ export class UserEntity extends IndexedEntity<UserProfile> {
     return this.mutate(state => {
       // Handle Tutorial Mode
       if (result.mode === 'TUTORIAL') {
-        // Only mark complete if they actually finished (which is implied by calling this, but check grade)
-        const passed = result.grade !== null; 
+        const passed = result.grade !== null;
         return {
           ...state,
           tutorialCompleted: state.tutorialCompleted || passed,
-          // Give a small starter bonus if first time
           currency: state.tutorialCompleted ? state.currency : state.currency + 500
         };
       }
       const isNewBest = result.timeMs < state.bestTime;
-      // Simple currency logic: 100 for finish, +500 for new best, +200 for daily
+      // Simple currency logic
       let earned = 100;
       if (isNewBest && state.bestTime !== Infinity) earned += 500;
       if (result.mode === 'DAILY') earned += 200;
       const newTotalRaces = state.totalRaces + 1;
-      // Fix: Ensure trophies array exists before spreading
-      const newTrophies = [...(state.trophies ?? [])];
+      // Car Unlocking Logic
+      const unlockedCars = [...(state.unlockedCars ?? ['default'])];
+      if (newTotalRaces >= 5 && !unlockedCars.includes('neon_runner')) {
+        unlockedCars.push('neon_runner');
+      }
+      if (newTotalRaces >= 10 && !unlockedCars.includes('cyber_beast')) {
+        unlockedCars.push('cyber_beast');
+      }
       // Check Trophies
+      const newTrophies = [...(state.trophies ?? [])];
       const addTrophy = (id: string) => {
         if (!newTrophies.find(t => t.id === id)) {
           newTrophies.push({ ...TROPHIES[id], dateEarned: Date.now() });
@@ -60,7 +66,8 @@ export class UserEntity extends IndexedEntity<UserProfile> {
         bestTime: Math.min(state.bestTime, result.timeMs),
         totalRaces: newTotalRaces,
         currency: state.currency + earned,
-        trophies: newTrophies
+        trophies: newTrophies,
+        unlockedCars
       };
     });
   }
@@ -69,6 +76,14 @@ export class UserEntity extends IndexedEntity<UserProfile> {
       ...state,
       name: name.trim().slice(0, 12) // Basic validation
     }));
+  }
+  async equipCar(carId: string): Promise<UserProfile> {
+    return this.mutate(state => {
+      if (!state.unlockedCars.includes(carId)) {
+        throw new Error("Car not unlocked");
+      }
+      return { ...state, equippedCarId: carId };
+    });
   }
 }
 // LEADERBOARD ENTITY

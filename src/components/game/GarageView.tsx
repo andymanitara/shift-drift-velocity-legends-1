@@ -1,12 +1,14 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Play, Trophy, Settings, Volume2, VolumeX, User, Calendar, Home, Lock, CloudRain, Sun, Zap } from 'lucide-react';
+import { Play, Trophy, Volume2, VolumeX, User, Calendar, Home, Lock, CloudRain, Sun, Check } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
+import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { useGameStore } from '@/store/gameStore';
 import { useUserStore } from '@/store/userStore';
 import { audioManager } from '@/game/AudioManager';
 import { toast } from 'sonner';
+import { CAR_STYLES } from '@/game/assets';
 export function GarageView() {
   const startCountdown = useGameStore(s => s.startCountdown);
   const setGameState = useGameStore(s => s.setGameState);
@@ -17,9 +19,16 @@ export function GarageView() {
   const isLoading = useUserStore(s => s.isLoading);
   const dailyConfig = useUserStore(s => s.dailyConfig);
   const fetchDailyConfig = useUserStore(s => s.fetchDailyConfig);
+  const equipCar = useUserStore(s => s.equipCar);
+  const [selectedCarId, setSelectedCarId] = useState<string>('default');
   useEffect(() => {
     fetchDailyConfig();
   }, [fetchDailyConfig]);
+  useEffect(() => {
+    if (user?.equippedCarId) {
+      setSelectedCarId(user.equippedCarId);
+    }
+  }, [user?.equippedCarId]);
   const handleStart = async () => {
     setGameMode('QUICK');
     await audioManager.resumeContext();
@@ -38,7 +47,14 @@ export function GarageView() {
     toggleAudio();
     audioManager.toggleMute();
   };
+  const handleEquip = async (carId: string) => {
+    if (!user?.unlockedCars.includes(carId)) return;
+    await equipCar(carId);
+  };
   const isTutorialComplete = user?.tutorialCompleted ?? false;
+  const currentStyle = CAR_STYLES[selectedCarId] || CAR_STYLES['default'];
+  const isUnlocked = user?.unlockedCars.includes(selectedCarId);
+  const isEquipped = user?.equippedCarId === selectedCarId;
   return (
     <div className="min-h-screen bg-background flex flex-col relative overflow-hidden">
       {/* Background Ambience */}
@@ -70,39 +86,103 @@ export function GarageView() {
         </div>
       </header>
       {/* Main Content */}
-      <main className="flex-1 flex flex-col items-center justify-center relative z-10 px-4">
+      <main className="flex-1 flex flex-col items-center justify-center relative z-10 px-4 gap-8">
         {/* Car Visual */}
         <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6 }}
+          key={selectedCarId}
+          initial={{ opacity: 0, scale: 0.9 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.4 }}
           className="relative w-full max-w-md aspect-square flex items-center justify-center"
         >
-          <div className="absolute inset-0 bg-neon-blue/5 rounded-full blur-3xl animate-pulse" />
-          <div className="relative z-10 w-64 h-64 md:w-80 md:h-80 bg-black/40 border border-white/10 rounded-full flex items-center justify-center shadow-2xl shadow-neon-blue/20 backdrop-blur-sm">
-             <span className="text-6xl md:text-8xl filter drop-shadow-[0_0_15px_rgba(0,240,255,0.5)]">🏎️</span>
-             <div className="absolute bottom-8 text-xs font-mono text-muted-foreground">STREET CLASS D</div>
+          <div 
+            className="absolute inset-0 rounded-full blur-3xl animate-pulse opacity-20" 
+            style={{ backgroundColor: currentStyle.accent }}
+          />
+          <div 
+            className="relative z-10 w-64 h-64 md:w-80 md:h-80 rounded-full flex items-center justify-center shadow-2xl backdrop-blur-sm border border-white/10"
+            style={{ 
+                backgroundColor: 'rgba(0,0,0,0.4)',
+                boxShadow: `0 0 30px ${currentStyle.accent}40`
+            }}
+          >
+             <span className="text-6xl md:text-8xl filter drop-shadow-lg">🏎️</span>
+             {/* Dynamic Car Body Color Overlay (Simulated) */}
+             <div 
+                className="absolute inset-0 rounded-full opacity-10 mix-blend-overlay"
+                style={{ backgroundColor: currentStyle.color }}
+             />
+             <div className="absolute bottom-8 text-center">
+                <div className="text-xl font-display font-bold italic text-white">{currentStyle.name}</div>
+                <div className="text-xs font-mono text-muted-foreground">{isUnlocked ? currentStyle.description : 'LOCKED'}</div>
+             </div>
           </div>
         </motion.div>
-        {/* Stats */}
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 0.3, duration: 0.6 }}
-          className="w-full max-w-sm space-y-4 mt-8"
-        >
-          <div className="space-y-1">
-            <div className="flex justify-between text-xs uppercase tracking-wider text-muted-foreground">
-              <span>Best Time</span>
-              <span className="text-white font-mono">
-                {user?.bestTime && user.bestTime !== Infinity
-                  ? `${(user.bestTime / 1000).toFixed(3)}s`
-                  : '--'}
-              </span>
+        {/* Car Selector */}
+        <div className="w-full max-w-md">
+            <ScrollArea className="w-full whitespace-nowrap rounded-md border border-white/10 bg-black/20 p-4">
+                <div className="flex w-max space-x-4">
+                    {Object.entries(CAR_STYLES).map(([id, style]) => {
+                        const unlocked = user?.unlockedCars.includes(id);
+                        const equipped = user?.equippedCarId === id;
+                        return (
+                            <button
+                                key={id}
+                                onClick={() => setSelectedCarId(id)}
+                                className={`
+                                    relative flex flex-col items-center justify-center w-24 h-24 rounded-lg border-2 transition-all
+                                    ${selectedCarId === id ? 'border-neon-blue bg-white/10' : 'border-transparent bg-white/5 hover:bg-white/10'}
+                                    ${!unlocked ? 'opacity-50' : ''}
+                                `}
+                            >
+                                <div 
+                                    className="w-12 h-12 rounded-full mb-2 border border-white/20"
+                                    style={{ backgroundColor: style.color }}
+                                >
+                                    <div className="w-full h-full rounded-full opacity-50" style={{ backgroundColor: style.accent }} />
+                                </div>
+                                {equipped && (
+                                    <div className="absolute top-1 right-1 w-4 h-4 bg-green-500 rounded-full flex items-center justify-center">
+                                        <Check className="w-3 h-3 text-black" />
+                                    </div>
+                                )}
+                                {!unlocked && (
+                                    <div className="absolute inset-0 flex items-center justify-center bg-black/60 rounded-lg">
+                                        <Lock className="w-6 h-6 text-white" />
+                                    </div>
+                                )}
+                                <span className="text-[10px] font-bold text-white uppercase truncate w-full text-center px-1">
+                                    {style.name}
+                                </span>
+                            </button>
+                        );
+                    })}
+                </div>
+                <ScrollBar orientation="horizontal" />
+            </ScrollArea>
+            {/* Equip Action */}
+            <div className="mt-4 flex justify-center h-12">
+                {isUnlocked ? (
+                    isEquipped ? (
+                        <div className="flex items-center gap-2 text-green-500 font-bold font-mono">
+                            <Check className="w-5 h-5" /> EQUIPPED
+                        </div>
+                    ) : (
+                        <Button 
+                            onClick={() => handleEquip(selectedCarId)}
+                            className="w-full bg-white text-black hover:bg-gray-200 font-bold uppercase"
+                        >
+                            EQUIP CAR
+                        </Button>
+                    )
+                ) : (
+                    <div className="flex items-center gap-2 text-muted-foreground font-mono text-sm">
+                        <Lock className="w-4 h-4" /> 
+                        {selectedCarId === 'neon_runner' ? 'COMPLETE 5 RACES' : 'COMPLETE 10 RACES'}
+                    </div>
+                )}
             </div>
-            <Progress value={user?.bestTime && user.bestTime < 15000 ? 80 : 40} className="h-1.5 bg-secondary/20" />
-          </div>
-        </motion.div>
+        </div>
       </main>
       {/* Footer Actions */}
       <footer className="p-6 pb-8 z-10 space-y-3 max-w-md mx-auto w-full">

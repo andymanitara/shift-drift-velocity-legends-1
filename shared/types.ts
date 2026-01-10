@@ -22,6 +22,7 @@ export interface UserProfile extends User {
   totalRaces: number;
   currency: number;
   unlockedCars: string[];
+  equippedCarId?: string; // New field for cosmetic progression
   trophies: Trophy[];
   houseTier: number; // 1 = Starter, 2 = Upgraded, 3 = Elite
   dailyRank?: number;

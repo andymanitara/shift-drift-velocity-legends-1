@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { api } from '@/lib/api-client';
 import type { UserProfile, LeaderboardEntry, RaceSubmission, DailyChallengeConfig } from '@shared/types';
+import { toast } from 'sonner';
 interface UserStore {
   user: UserProfile | null;
   viewedProfile: UserProfile | null;
@@ -16,6 +17,7 @@ interface UserStore {
   fetchUserProfile: (id: string) => Promise<void>;
   clearViewedProfile: () => void;
   updateProfile: (name: string) => Promise<void>;
+  equipCar: (carId: string) => Promise<void>;
 }
 export const useUserStore = create<UserStore>((set, get) => ({
   user: null,
@@ -100,6 +102,23 @@ export const useUserStore = create<UserStore>((set, get) => ({
     } catch (err) {
       console.error('Update profile failed:', err);
       set({ error: 'Failed to update profile', isLoading: false });
+    }
+  },
+  equipCar: async (carId) => {
+    const currentUser = get().user;
+    if (!currentUser) return;
+    set({ isLoading: true });
+    try {
+      const updated = await api<UserProfile>(`/api/users/${currentUser.id}/equip`, {
+        method: 'POST',
+        body: JSON.stringify({ carId })
+      });
+      set({ user: updated, isLoading: false });
+      toast.success("Car equipped!");
+    } catch (err) {
+      console.error('Equip car failed:', err);
+      set({ error: 'Failed to equip car', isLoading: false });
+      toast.error("Failed to equip car");
     }
   }
 }));

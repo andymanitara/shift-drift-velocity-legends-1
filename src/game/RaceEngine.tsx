@@ -7,6 +7,7 @@ import { TutorialOverlay } from '@/components/game/TutorialOverlay';
 import { useGameStore } from '@/store/gameStore';
 import { useUserStore } from '@/store/userStore';
 import { audioManager } from './AudioManager';
+import { CAR_STYLES } from './assets';
 import type { RunTelemetry } from '@shared/types';
 export function RaceEngine() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -21,10 +22,15 @@ export function RaceEngine() {
   const tutorialStep = useGameStore(s => s.tutorialStep);
   const setTutorialStep = useGameStore(s => s.setTutorialStep);
   const setGameState = useGameStore(s => s.setGameState);
-  // Daily Config
+  // User & Config
+  const user = useUserStore(s => s.user);
   const dailyConfig = useUserStore(s => s.dailyConfig);
   const [countdown, setCountdown] = useState<number | null>(null);
   const [launchEnabled, setLaunchEnabled] = useState(false);
+  // Determine Car Style
+  const carStyle = CAR_STYLES[user?.equippedCarId || 'default'] || CAR_STYLES['default'];
+  // Determine Weather
+  const weather = gameMode === 'DAILY' && dailyConfig ? dailyConfig.weather : 'CLEAR';
   // Audio & Countdown Logic
   useEffect(() => {
     audioManager.startEngine();
@@ -54,14 +60,12 @@ export function RaceEngine() {
           audioManager.playSfx('go');
           setGameState('RACING');
           setLaunchEnabled(true);
-          // Auto engage gear 1 handled by Physics when launchEnabled is true + throttle
         }
       }, 1000);
       return () => clearInterval(interval);
     }
     // TUTORIAL START LOGIC
     if (gameMode === 'TUTORIAL') {
-        // Ensure we start fresh
         if (tutorialStep === 0) {
             physicsRef.current.reset();
             physicsRef.current.state.gear = 0;
@@ -75,12 +79,10 @@ export function RaceEngine() {
   // Tutorial Specific Countdown Trigger
   useEffect(() => {
     if (gameMode === 'TUTORIAL' && tutorialStep === 2) {
-        // User is ready to launch. Wait for throttle.
         const checkThrottle = setInterval(() => {
             if (physicsRef.current.state.throttle) {
                 clearInterval(checkThrottle);
-                setTutorialStep(3); // Launching phase
-                // Trigger Countdown
+                setTutorialStep(3);
                 let count = 3;
                 setCountdown(count);
                 audioManager.playSfx('start');
@@ -93,7 +95,7 @@ export function RaceEngine() {
                         clearInterval(interval);
                         setCountdown(null);
                         audioManager.playSfx('go');
-                        setLaunchEnabled(true); // Allow physics to launch
+                        setLaunchEnabled(true);
                     }
                 }, 1000);
             }
@@ -111,6 +113,18 @@ export function RaceEngine() {
     let lastTime = performance.now();
     let lastTelemetryTime = 0;
     const physics = physicsRef.current;
+    // Weather State
+    const rainDrops: { x: number, y: number, speed: number, len: number }[] = [];
+    if (weather === 'RAIN' || weather === 'NEON_STORM') {
+        for (let i = 0; i < 100; i++) {
+            rainDrops.push({
+                x: Math.random() * canvas.width,
+                y: Math.random() * canvas.height,
+                speed: 10 + Math.random() * 20,
+                len: 10 + Math.random() * 20
+            });
+        }
+    }
     const render = (now: number) => {
       const dt = (now - lastTime) / 1000;
       lastTime = now;
@@ -133,15 +147,14 @@ export function RaceEngine() {
       }
       // 4. Check End Condition
       if (physics.state.finished) {
-        // Prevent multiple triggers
         if (gameState !== 'FINISHED') {
             audioManager.playSfx('finish');
             telemetryRef.current.push({
-            t: physics.state.finishTime,
-            rpm: physics.state.rpm,
-            speed: physics.state.speed,
-            gear: physics.state.gear,
-            d: physics.state.distance
+                t: physics.state.finishTime,
+                rpm: physics.state.rpm,
+                speed: physics.state.speed,
+                gear: physics.state.gear,
+                d: physics.state.distance
             });
             finishRace({
                 timeMs: physics.state.finishTime,
@@ -154,8 +167,14 @@ export function RaceEngine() {
         return;
       }
       // 5. Render
+      // Clear
       ctx.fillStyle = '#0A0A0A';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
+      // Neon Storm Flash
+      if (weather === 'NEON_STORM' && Math.random() < 0.01) {
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.1)';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+      }
       // Draw Track
       const centerX = canvas.width / 2;
       const horizonY = canvas.height * 0.2;
@@ -187,6 +206,22 @@ export function RaceEngine() {
       ctx.lineTo(canvas.width, canvas.height);
       ctx.stroke();
       ctx.shadowBlur = 0;
+      // Side Pillars (Speed Sensation)
+      const pillarOffset = (physics.state.distance * 50) % 500;
+      ctx.fillStyle = '#222';
+      for (let i = 0; i < 5; i++) {
+          const z = (i * 100 + pillarOffset); // distance from camera roughly
+          // Simple perspective projection
+          const scale = 100 / (z + 10); // fake z
+          if (scale > 2 || scale < 0.1) continue;
+          const py = horizonY + (canvas.height - horizonY) * scale;
+          const pxLeft = centerX - (300 * scale);
+          const pxRight = centerX + (300 * scale);
+          const pw = 20 * scale;
+          const ph = 100 * scale;
+          ctx.fillRect(pxLeft, py - ph, pw, ph);
+          ctx.fillRect(pxRight, py - ph, pw, ph);
+      }
       // Car Constants
       const carY = canvas.height - 150;
       const carW = 80;
@@ -246,12 +281,12 @@ export function RaceEngine() {
       ctx.beginPath();
       ctx.ellipse(centerX + shakeX, carY + carH - 10 + shakeY, carW/1.5, 10, 0, 0, Math.PI * 2);
       ctx.fill();
-      // Body
-      ctx.fillStyle = '#111';
-      ctx.strokeStyle = '#FF003C';
+      // Body (Dynamic Color)
+      ctx.fillStyle = carStyle.color;
+      ctx.strokeStyle = carStyle.accent;
       ctx.lineWidth = 3;
       ctx.shadowBlur = 15;
-      ctx.shadowColor = '#FF003C';
+      ctx.shadowColor = carStyle.accent;
       ctx.fillRect(centerX - carW/2 + shakeX, carY + shakeY, carW, carH);
       ctx.strokeRect(centerX - carW/2 + shakeX, carY + shakeY, carW, carH);
       ctx.shadowBlur = 0;
@@ -266,6 +301,23 @@ export function RaceEngine() {
           ctx.fill();
           ctx.shadowBlur = 0;
       }
+      // --- WEATHER RENDERING ---
+      if (weather === 'RAIN' || weather === 'NEON_STORM') {
+          ctx.strokeStyle = weather === 'NEON_STORM' ? '#00F0FF' : 'rgba(200, 200, 255, 0.5)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          for (const drop of rainDrops) {
+              ctx.moveTo(drop.x, drop.y);
+              ctx.lineTo(drop.x, drop.y + drop.len);
+              // Update drop
+              drop.y += drop.speed + (physics.state.speed * 0.5); // Rain falls faster when moving
+              if (drop.y > canvas.height) {
+                  drop.y = -drop.len;
+                  drop.x = Math.random() * canvas.width;
+              }
+          }
+          ctx.stroke();
+      }
       rafId = requestAnimationFrame(render);
     };
     rafId = requestAnimationFrame(render);
@@ -279,7 +331,7 @@ export function RaceEngine() {
         cancelAnimationFrame(rafId);
         window.removeEventListener('resize', handleResize);
     };
-  }, [gameState, finishRace, ghostTelemetry, opponentName, launchEnabled, gameMode]);
+  }, [gameState, finishRace, ghostTelemetry, opponentName, launchEnabled, gameMode, weather, carStyle]);
   return (
     <div className="relative w-full h-full overflow-hidden bg-black">
       <canvas ref={canvasRef} className="block w-full h-full" />
