@@ -14,6 +14,8 @@ export function RaceEngine() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const physicsRef = useRef(new PhysicsEngine());
   const telemetryRef = useRef<RunTelemetry>([]);
+  const cameraOffsetRef = useRef(0);
+  const lastFeedbackIdRef = useRef(0);
   // Zustand selectors
   const gameState = useGameStore(s => s.gameState);
   const gameMode = useGameStore(s => s.gameMode);
@@ -165,6 +167,7 @@ export function RaceEngine() {
     let rafId: number;
     let lastTime = performance.now();
     let lastTelemetryTime = 0;
+    let lastSpeed = 0;
     const physics = physicsRef.current;
     // Weather State
     const rainDrops: { x: number, y: number, speed: number, len: number }[] = [];
@@ -188,6 +191,13 @@ export function RaceEngine() {
         audioManager.stopEngine();
       } else {
         audioManager.updateEngine(physics.state.rpm);
+      }
+      // Check for Boost Audio Trigger
+      if (physics.state.feedback && physics.state.feedback.id > lastFeedbackIdRef.current) {
+        lastFeedbackIdRef.current = physics.state.feedback.id;
+        if (physics.state.feedback.text.includes("PERFECT") || physics.state.feedback.text.includes("BOOST")) {
+            audioManager.playBoost();
+        }
       }
       // 3. Record Telemetry
       if ((gameState === 'RACING' || (gameMode === 'TUTORIAL' && launchEnabled)) && !physics.state.finished) {
@@ -228,6 +238,22 @@ export function RaceEngine() {
         return;
       }
       // 5. Render
+      // --- DYNAMIC CAMERA ---
+      // Calculate acceleration for camera lag
+      const accel = (physics.state.speed - lastSpeed) / dt;
+      lastSpeed = physics.state.speed;
+      // Target camera Y offset (positive = down/lag)
+      // Only lag when accelerating
+      const targetCameraY = physics.state.throttle ? Math.min(30, accel * 3) : 0;
+      // Smoothly interpolate
+      cameraOffsetRef.current = cameraOffsetRef.current + (targetCameraY - cameraOffsetRef.current) * 5 * dt;
+      // Shake Effect (increases with speed and streak)
+      const shakeIntensity = (physics.state.speed / 40) + (physics.state.currentStreak * 1.5);
+      const shakeX = (Math.random() - 0.5) * shakeIntensity;
+      const shakeY = (Math.random() - 0.5) * shakeIntensity;
+      // Apply Camera Transform
+      ctx.save();
+      ctx.translate(0, cameraOffsetRef.current + shakeY);
       // Clear & Background
       if (assetsRef.current.trackPattern) {
         ctx.fillStyle = assetsRef.current.trackPattern;
@@ -235,7 +261,7 @@ export function RaceEngine() {
         ctx.fillStyle = '#1a1a1a'; // Fallback Asphalt
       }
       // Draw Track Background
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillRect(0, -50, canvas.width, canvas.height + 100); // Oversize for shake
       const centerX = canvas.width / 2;
       const horizonY = canvas.height * 0.2;
       const scrollOffset = (physics.state.distance * 100) % 200;
@@ -405,29 +431,46 @@ export function RaceEngine() {
         }
       }
       // --- PLAYER CAR (Left Lane) ---
-      // Subtle vibration at high speed
-      const shake = (physics.state.rpm / PHYSICS_CONSTANTS.MAX_RPM) * 1.5;
-      const shakeX = (Math.random() - 0.5) * shake;
-      const shakeY = (Math.random() - 0.5) * shake;
       // Player is always in Left Lane
       const playerX = centerX - LANE_OFFSET;
+      // EXHAUST FLAMES (Visual FX)
+      if (physics.state.isShifting && physics.state.currentStreak > 0) {
+          const flameScale = 1 + (physics.state.currentStreak * 0.2);
+          const flicker = Math.random() * 0.5 + 0.5;
+          ctx.save();
+          ctx.translate(playerX, carY + carH);
+          // Left Exhaust
+          ctx.fillStyle = `rgba(255, ${100 + Math.random()*100}, 0, ${0.8 * flicker})`;
+          ctx.beginPath();
+          ctx.moveTo(-25, 0);
+          ctx.lineTo(-20, 20 * flameScale * flicker);
+          ctx.lineTo(-15, 0);
+          ctx.fill();
+          // Right Exhaust
+          ctx.beginPath();
+          ctx.moveTo(15, 0);
+          ctx.lineTo(20, 20 * flameScale * flicker);
+          ctx.lineTo(25, 0);
+          ctx.fill();
+          ctx.restore();
+      }
       if (assetsRef.current.playerCar) {
           // Draw Shadow
           ctx.fillStyle = 'rgba(0,0,0,0.4)';
           ctx.beginPath();
-          ctx.ellipse(playerX + shakeX, carY + carH - 5 + shakeY, carW/1.4, 8, 0, 0, Math.PI * 2);
+          ctx.ellipse(playerX, carY + carH - 5, carW/1.4, 8, 0, 0, Math.PI * 2);
           ctx.fill();
           // Draw Image
-          ctx.drawImage(assetsRef.current.playerCar, playerX - carW/2 + shakeX, carY + shakeY, carW, carH);
+          ctx.drawImage(assetsRef.current.playerCar, playerX - carW/2, carY, carW, carH);
       } else {
-          drawCarFallback(ctx, playerX, carY, carW, carH, playerCarStyle, shakeX, shakeY);
+          drawCarFallback(ctx, playerX, carY, carW, carH, playerCarStyle, 0, 0);
       }
       // Exhaust Smoke (Realistic)
       if (physics.state.throttle && !physics.state.blownEngine) {
           ctx.fillStyle = 'rgba(200, 200, 200, 0.3)';
           ctx.beginPath();
-          ctx.arc(playerX - 20 + shakeX, carY + carH + shakeY, 5 + Math.random() * 5, 0, Math.PI * 2);
-          ctx.arc(playerX + 20 + shakeX, carY + carH + shakeY, 5 + Math.random() * 5, 0, Math.PI * 2);
+          ctx.arc(playerX - 20, carY + carH, 5 + Math.random() * 5, 0, Math.PI * 2);
+          ctx.arc(playerX + 20, carY + carH, 5 + Math.random() * 5, 0, Math.PI * 2);
           ctx.fill();
       }
       // Blown Engine Smoke
@@ -444,11 +487,13 @@ export function RaceEngine() {
               ctx.fill();
           }
       }
-      // --- SPEED LINES (Subtle) ---
+      // --- SPEED LINES (Enhanced) ---
       if (physics.state.speed > 28) { // > ~100 km/h
           const speedFactor = (physics.state.speed - 28) / 50;
-          const lineCount = Math.floor(speedFactor * 10);
-          ctx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
+          // More lines if streak is active
+          const streakFactor = 1 + (physics.state.currentStreak * 0.5);
+          const lineCount = Math.floor(speedFactor * 10 * streakFactor);
+          ctx.strokeStyle = `rgba(255, 255, 255, ${0.05 * streakFactor})`;
           ctx.lineWidth = 1;
           for(let i=0; i<lineCount; i++) {
               const angle = Math.random() * Math.PI * 2;
@@ -481,6 +526,8 @@ export function RaceEngine() {
           }
           ctx.stroke();
       }
+      // Restore Camera Transform
+      ctx.restore();
       rafId = requestAnimationFrame(render);
     };
     rafId = requestAnimationFrame(render);

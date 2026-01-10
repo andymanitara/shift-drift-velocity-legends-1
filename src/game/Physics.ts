@@ -48,6 +48,8 @@ export interface PhysicsState {
   launchQuality: 'PERFECT' | 'GOOD' | 'WHEELSPIN' | 'BOG' | null;
   feedback: FeedbackEvent | null;
   gripModifier: number;
+  // New field for Streak
+  currentStreak: number;
 }
 export interface PhysicsModifiers {
   gearWindowScale: number; // 1.0 = normal, <1.0 = harder
@@ -79,6 +81,7 @@ export class PhysicsEngine {
       launchQuality: null,
       feedback: null,
       gripModifier: 1.0,
+      currentStreak: 0,
     };
   }
   reset() {
@@ -112,9 +115,18 @@ export class PhysicsEngine {
     // Check shift quality
     if (this.state.rpm >= minRPM && this.state.rpm <= maxRPM) {
       this.state.perfectShifts++;
-      this.addFeedback("PERFECT SHIFT", "positive");
+      this.state.currentStreak++;
+      // Apply Speed Boost for Perfect Shift
+      // Base boost + bonus for streak
+      const boost = 2.0 + (this.state.currentStreak * 1.0); 
+      this.state.speed += boost;
+      const text = this.state.currentStreak > 1 
+        ? `PERFECT CHAIN x${this.state.currentStreak}` 
+        : "PERFECT SHIFT";
+      this.addFeedback(text, "positive");
     } else if (this.state.gear > 0) {
       this.state.badShifts++;
+      this.state.currentStreak = 0; // Reset streak
       if (this.state.rpm < minRPM) {
         this.addFeedback("EARLY SHIFT", "neutral");
       } else {
@@ -215,7 +227,7 @@ export class PhysicsEngine {
     if (this.state.rpm < PHYSICS_CONSTANTS.IDLE_RPM) this.state.rpm = PHYSICS_CONSTANTS.IDLE_RPM;
     // Calculate Speed from RPM (Clutch locked assumption)
     if (this.state.gear > 0 && currentRatio > 0) {
-      const theoreticalSpeed = (this.state.rpm * PHYSICS_CONSTANTS.WHEEL_CIRCUMFERENCE) /
+      const theoreticalSpeed = (this.state.rpm * PHYSICS_CONSTANTS.WHEEL_CIRCUMFERENCE) / 
                                (60 * currentRatio * PHYSICS_CONSTANTS.FINAL_DRIVE);
       // Lag speed behind theoretical to simulate inertia
       // Apply gripModifier to the inertia factor (traction affects how fast we can apply power)

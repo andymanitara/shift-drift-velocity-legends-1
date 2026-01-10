@@ -13,16 +13,18 @@ class AudioManager {
     this.sounds.set('go', new Howl({ src: [ASSETS.SFX_GO], volume: 0.8 }));
     this.sounds.set('shift', new Howl({ src: [ASSETS.SFX_SHIFT_UP], volume: 0.6 }));
     this.sounds.set('finish', new Howl({ src: [ASSETS.SFX_FINISH], volume: 0.7 }));
+    // Boost sound (reusing shift with higher pitch/rate)
+    this.sounds.set('boost', new Howl({ src: [ASSETS.SFX_SHIFT_UP], volume: 0.8, rate: 1.5 }));
     // Engine sounds need looping
-    this.sounds.set('engine_idle', new Howl({
-      src: [ASSETS.SFX_ENGINE_IDLE],
-      loop: true,
+    this.sounds.set('engine_idle', new Howl({ 
+      src: [ASSETS.SFX_ENGINE_IDLE], 
+      loop: true, 
       volume: 0.3,
       rate: 1.0
     }));
-    this.sounds.set('engine_rev', new Howl({
-      src: [ASSETS.SFX_ENGINE_REV],
-      loop: true,
+    this.sounds.set('engine_rev', new Howl({ 
+      src: [ASSETS.SFX_ENGINE_REV], 
+      loop: true, 
       volume: 0.0, // Start silent, blend in
       rate: 1.0
     }));
@@ -35,6 +37,13 @@ class AudioManager {
   public playSfx(key: 'start' | 'go' | 'shift' | 'finish') {
     if (this.isMuted) return;
     const sound = this.sounds.get(key);
+    if (sound) {
+      sound.play();
+    }
+  }
+  public playBoost() {
+    if (this.isMuted) return;
+    const sound = this.sounds.get('boost');
     if (sound) {
       sound.play();
     }

@@ -13,6 +13,7 @@ export function HUD({ physics }: HUDProps) {
   const shiftLightRef = useRef<HTMLDivElement>(null);
   const feedbackRef = useRef<HTMLDivElement>(null);
   const launchZoneRef = useRef<HTMLDivElement>(null);
+  const streakRef = useRef<HTMLDivElement>(null);
   // We use a ref to track the last feedback ID to avoid re-triggering animations unnecessarily
   const lastFeedbackIdRef = useRef<number>(0);
   // Access game state for conditional rendering (Launch Zone)
@@ -51,13 +52,25 @@ export function HUD({ physics }: HUDProps) {
             shiftLightRef.current.style.opacity = '0';
         }
       }
+      // Streak Counter
+      if (streakRef.current) {
+        if (state.currentStreak > 1) {
+            streakRef.current.style.opacity = '1';
+            streakRef.current.innerText = `STREAK x${state.currentStreak}`;
+            // Subtle pulse
+            const pulse = 1 + Math.sin(Date.now() / 100) * 0.05;
+            streakRef.current.style.transform = `translate(-50%, -50%) scale(${pulse})`;
+        } else {
+            streakRef.current.style.opacity = '0';
+        }
+      }
       // Feedback System
       if (state.feedback && state.feedback.id > lastFeedbackIdRef.current) {
         lastFeedbackIdRef.current = state.feedback.id;
         if (feedbackRef.current) {
             feedbackRef.current.innerText = state.feedback.text;
             feedbackRef.current.className = `absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 text-4xl font-display font-bold italic tracking-wider drop-shadow-lg transition-all duration-500 scale-150 opacity-100 ${
-                state.feedback.type === 'positive' ? 'text-neon-blue' :
+                state.feedback.type === 'positive' ? 'text-neon-blue' : 
                 state.feedback.type === 'negative' ? 'text-red-500' : 'text-yellow-500'
             }`;
             // Reset animation after delay
@@ -87,6 +100,13 @@ export function HUD({ physics }: HUDProps) {
       <div ref={feedbackRef} className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 text-4xl font-display font-bold italic tracking-wider drop-shadow-lg opacity-0 pointer-events-none whitespace-nowrap">
         READY
       </div>
+      {/* Streak Counter */}
+      <div 
+        ref={streakRef} 
+        className="absolute top-[20%] left-1/2 -translate-x-1/2 -translate-y-1/2 text-5xl font-display font-bold italic text-neon-pink drop-shadow-[0_0_15px_rgba(255,0,60,0.8)] opacity-0 transition-opacity duration-300 pointer-events-none whitespace-nowrap"
+      >
+        STREAK x2
+      </div>
       {/* Top Info */}
       <div className="absolute top-0 left-0 right-0 flex justify-between px-4 pt-safe mt-4">
         <div className="flex flex-col">
@@ -113,10 +133,10 @@ export function HUD({ physics }: HUDProps) {
       {/* RPM Bar (Right Edge) */}
       <div className="absolute right-0 top-0 bottom-0 w-4 bg-black/80 border-l border-white/10">
         {/* Launch Zone Marker (Blue) - Only visible during countdown */}
-        <div
+        <div 
             ref={launchZoneRef}
             className="absolute w-full bg-blue-500/50 transition-opacity duration-300"
-            style={{
+            style={{ 
                 bottom: `${(PHYSICS_CONSTANTS.LAUNCH_WINDOW_MIN / PHYSICS_CONSTANTS.MAX_RPM) * 100}%`,
                 height: `${((PHYSICS_CONSTANTS.LAUNCH_WINDOW_MAX - PHYSICS_CONSTANTS.LAUNCH_WINDOW_MIN) / PHYSICS_CONSTANTS.MAX_RPM) * 100}%`,
                 opacity: 0
@@ -125,23 +145,23 @@ export function HUD({ physics }: HUDProps) {
             <span className="absolute right-6 top-1/2 -translate-y-1/2 text-[8px] text-blue-400 font-bold whitespace-nowrap tracking-widest">LAUNCH</span>
         </div>
         {/* Perfect Zone Marker (Green) */}
-        <div
+        <div 
             className="absolute w-full bg-green-900/50"
-            style={{
+            style={{ 
                 bottom: `${(PHYSICS_CONSTANTS.PERFECT_WINDOW_MIN / PHYSICS_CONSTANTS.MAX_RPM) * 100}%`,
                 height: `${((PHYSICS_CONSTANTS.PERFECT_WINDOW_MAX - PHYSICS_CONSTANTS.PERFECT_WINDOW_MIN) / PHYSICS_CONSTANTS.MAX_RPM) * 100}%`
             }}
         />
         {/* Redline Marker (Red) */}
-        <div
+        <div 
             className="absolute w-full bg-red-900/50 top-0"
-            style={{
+            style={{ 
                 height: `${((PHYSICS_CONSTANTS.MAX_RPM - PHYSICS_CONSTANTS.REDLINE_RPM) / PHYSICS_CONSTANTS.MAX_RPM) * 100}%`
             }}
         />
         {/* The Bar */}
-        <div
-            ref={rpmBarRef}
+        <div 
+            ref={rpmBarRef} 
             className="absolute bottom-0 left-0 right-0 bg-white transition-all duration-75 ease-linear"
             style={{ height: '0%' }}
         />
