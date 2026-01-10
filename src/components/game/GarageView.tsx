@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Play, Trophy, Volume2, VolumeX, User, Calendar, Home, Lock, CloudRain, Sun, Check, Ghost } from 'lucide-react';
+import { Play, Trophy, User, Calendar, Home, Lock, CloudRain, Sun, Check, Ghost } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { useGameStore } from '@/store/gameStore';
@@ -10,13 +10,12 @@ import { toast } from 'sonner';
 import { CAR_STYLES } from '@/game/assets';
 import { api } from '@/lib/api-client';
 import type { LeaderboardEntry, GhostData } from '@shared/types';
+import { SettingsDialog } from './SettingsDialog';
 export function GarageView() {
   const startCountdown = useGameStore(s => s.startCountdown);
   const setGameState = useGameStore(s => s.setGameState);
   const setGameMode = useGameStore(s => s.setGameMode);
   const setupGhostRace = useGameStore(s => s.setupGhostRace);
-  const isAudioEnabled = useGameStore(s => s.isAudioEnabled);
-  const toggleAudio = useGameStore(s => s.toggleAudio);
   const user = useUserStore(s => s.user);
   const isLoading = useUserStore(s => s.isLoading);
   const dailyConfig = useUserStore(s => s.dailyConfig);
@@ -75,10 +74,6 @@ export function GarageView() {
         setLoadingGhost(false);
     }
   };
-  const handleToggleAudio = () => {
-    toggleAudio();
-    audioManager.toggleMute();
-  };
   const handleEquip = async (carId: string) => {
     if (!user?.unlockedCars.includes(carId)) return;
     await equipCar(carId);
@@ -109,9 +104,7 @@ export function GarageView() {
           </div>
         </div>
         <div className="flex gap-2">
-          <Button variant="ghost" size="icon" onClick={handleToggleAudio} className="text-muted-foreground hover:text-white h-8 w-8">
-            {isAudioEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
-          </Button>
+          <SettingsDialog />
           <Button variant="ghost" size="icon" onClick={() => setGameState('HOUSE')} className="text-muted-foreground hover:text-white h-8 w-8">
             <Home className="w-4 h-4" />
           </Button>
@@ -127,20 +120,20 @@ export function GarageView() {
           transition={{ duration: 0.4 }}
           className="relative w-full max-w-[300px] aspect-square flex items-center justify-center shrink-0"
         >
-          <div
+          <div 
             className="absolute inset-0 rounded-full blur-3xl animate-pulse opacity-20"
             style={{ backgroundColor: currentStyle.accent }}
           />
-          <div
+          <div 
             className="relative z-10 w-56 h-56 rounded-full flex items-center justify-center shadow-2xl backdrop-blur-sm border border-white/10"
-            style={{
+            style={{ 
                 backgroundColor: 'rgba(0,0,0,0.4)',
                 boxShadow: `0 0 30px ${currentStyle.accent}40`
             }}
           >
              <span className="text-6xl filter drop-shadow-lg">🏎️</span>
              {/* Dynamic Car Body Color Overlay (Simulated) */}
-             <div
+             <div 
                 className="absolute inset-0 rounded-full opacity-10 mix-blend-overlay"
                 style={{ backgroundColor: currentStyle.color }}
              />
@@ -167,7 +160,7 @@ export function GarageView() {
                                     ${!unlocked ? 'opacity-50' : ''}
                                 `}
                             >
-                                <div
+                                <div 
                                     className="w-10 h-10 rounded-full mb-1 border border-white/20"
                                     style={{ backgroundColor: style.color }}
                                 >
@@ -200,7 +193,7 @@ export function GarageView() {
                             <Check className="w-4 h-4" /> EQUIPPED
                         </div>
                     ) : (
-                        <Button
+                        <Button 
                             onClick={() => handleEquip(selectedCarId)}
                             size="sm"
                             className="w-full bg-white text-black hover:bg-gray-200 font-bold uppercase"
@@ -224,7 +217,7 @@ export function GarageView() {
           animate={{ y: 0, opacity: 1 }}
           transition={{ delay: 0.4 }}
         >
-          <Button
+          <Button 
             onClick={handleStart}
             className="w-full h-14 text-lg font-display italic uppercase tracking-wider btn-neon group"
           >
@@ -238,7 +231,7 @@ export function GarageView() {
           transition={{ delay: 0.5 }}
           className="grid grid-cols-2 gap-2"
         >
-          <Button
+          <Button 
             onClick={() => setGameState('LEADERBOARD')}
             variant="outline"
             className="h-12 border-white/10 bg-white/5 hover:bg-white/10 text-muted-foreground text-xs"
@@ -246,7 +239,7 @@ export function GarageView() {
             <Trophy className="mr-2 w-4 h-4" />
             Rankings
           </Button>
-          <Button
+          <Button 
             onClick={handleDaily}
             variant="outline"
             className={`h-12 border-neon-pink/20 bg-neon-pink/5 hover:bg-neon-pink/10 text-neon-pink relative overflow-hidden ${!isTutorialComplete ? 'opacity-50 cursor-not-allowed' : ''}`}
@@ -276,7 +269,7 @@ export function GarageView() {
             animate={{ opacity: 1 }}
             transition={{ delay: 0.6 }}
         >
-             <Button
+             <Button 
                 onClick={handleChallengeTopGhost}
                 variant="ghost"
                 disabled={loadingGhost || !isTutorialComplete}

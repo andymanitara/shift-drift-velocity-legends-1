@@ -14,6 +14,7 @@ interface GameStore {
   gameMode: GameMode;
   lastRun: RunStats | null;
   isAudioEnabled: boolean;
+  isHapticsEnabled: boolean;
   ghostTelemetry: RunTelemetry | null;
   opponentName: string | null;
   tutorialStep: number;
@@ -25,6 +26,7 @@ interface GameStore {
   setGameState: (state: GameState) => void;
   setGameMode: (mode: GameMode) => void;
   toggleAudio: () => void;
+  toggleHaptics: () => void;
   setupGhostRace: (telemetry: RunTelemetry, name: string) => void;
   clearGhost: () => void;
   setTutorialStep: (step: number) => void;
@@ -34,6 +36,7 @@ export const useGameStore = create<GameStore>((set) => ({
   gameMode: 'QUICK',
   lastRun: null,
   isAudioEnabled: true,
+  isHapticsEnabled: true,
   ghostTelemetry: null,
   opponentName: null,
   tutorialStep: 0,
@@ -47,6 +50,7 @@ export const useGameStore = create<GameStore>((set) => ({
   setGameState: (state) => set({ gameState: state }),
   setGameMode: (mode) => set({ gameMode: mode }),
   toggleAudio: () => set((state) => ({ isAudioEnabled: !state.isAudioEnabled })),
+  toggleHaptics: () => set((state) => ({ isHapticsEnabled: !state.isHapticsEnabled })),
   setupGhostRace: (telemetry, name) => set({ ghostTelemetry: telemetry, opponentName: name }),
   clearGhost: () => set({ ghostTelemetry: null, opponentName: null }),
   setTutorialStep: (step) => set({ tutorialStep: step }),

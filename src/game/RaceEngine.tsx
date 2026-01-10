@@ -7,7 +7,7 @@ import { TutorialOverlay } from '@/components/game/TutorialOverlay';
 import { useGameStore } from '@/store/gameStore';
 import { useUserStore } from '@/store/userStore';
 import { audioManager } from './AudioManager';
-import { CAR_STYLES } from './assets';
+import { CAR_STYLES, CarStyle } from './assets';
 import type { RunTelemetry } from '@shared/types';
 export function RaceEngine() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -210,9 +210,8 @@ export function RaceEngine() {
       const pillarOffset = (physics.state.distance * 50) % 500;
       ctx.fillStyle = '#222';
       for (let i = 0; i < 5; i++) {
-          const z = (i * 100 + pillarOffset); // distance from camera roughly
-          // Simple perspective projection
-          const scale = 100 / (z + 10); // fake z
+          const z = (i * 100 + pillarOffset); 
+          const scale = 100 / (z + 10);
           if (scale > 2 || scale < 0.1) continue;
           const py = horizonY + (canvas.height - horizonY) * scale;
           const pxLeft = centerX - (300 * scale);
@@ -221,6 +220,57 @@ export function RaceEngine() {
           const ph = 100 * scale;
           ctx.fillRect(pxLeft, py - ph, pw, ph);
           ctx.fillRect(pxRight, py - ph, pw, ph);
+      }
+      // --- FINISH LINE RENDERING ---
+      const distToFinish = PHYSICS_CONSTANTS.TRACK_LENGTH - physics.state.distance;
+      // Only draw if within visible range (e.g., 500m)
+      if (distToFinish < 500 && distToFinish > -50) {
+          // Projection logic: z is exactly the distance to finish
+          // We use the same scaling factor logic as pillars roughly: scale = 100 / (z + 10)
+          // But we need to map it to screen Y.
+          // At z=0 (finish), scale should be large (at bottom of screen).
+          // At z=large, scale small (at horizon).
+          // Let's use a simple projection that matches the floor grid
+          // y = horizonY + (canvas.height - horizonY) * scale
+          // scale = 1 / (z * factor + 1)
+          // Calibrate factor: at 0m distance, scale should be ~1 (bottom of screen)
+          // At 200m distance, scale should be small.
+          const z = Math.max(0, distToFinish);
+          const scale = 10 / (z + 10); // Matches pillar logic
+          if (scale > 0 && scale < 5) {
+              const py = horizonY + (canvas.height - horizonY) * scale;
+              const width = canvas.width * scale * 2;
+              const height = 40 * scale; // Thickness of finish line strip
+              // Draw Checkerboard
+              const checkSize = width / 8;
+              ctx.fillStyle = '#FFFFFF';
+              ctx.fillRect(centerX - width/2, py, width, height);
+              ctx.fillStyle = '#000000';
+              for(let r=0; r<2; r++) {
+                  for(let c=0; c<8; c++) {
+                      if ((r+c)%2 === 0) {
+                          ctx.fillRect(
+                              centerX - width/2 + c*checkSize, 
+                              py + r*(height/2), 
+                              checkSize, 
+                              height/2
+                          );
+                      }
+                  }
+              }
+              // Finish Banner Pillars
+              const poleH = 200 * scale;
+              ctx.fillStyle = '#444';
+              ctx.fillRect(centerX - width/2 - 10*scale, py - poleH, 10*scale, poleH);
+              ctx.fillRect(centerX + width/2, py - poleH, 10*scale, poleH);
+              // Banner
+              ctx.fillStyle = '#00F0FF';
+              ctx.fillRect(centerX - width/2, py - poleH, width, 30*scale);
+              ctx.fillStyle = '#000';
+              ctx.font = `bold ${20*scale}px monospace`;
+              ctx.textAlign = 'center';
+              ctx.fillText("FINISH", centerX, py - poleH + 22*scale);
+          }
       }
       // Car Constants
       const carY = canvas.height - 150;
@@ -257,11 +307,7 @@ export function RaceEngine() {
             const ghostHeight = carH * scale;
             ctx.save();
             ctx.globalAlpha = 0.4;
-            ctx.strokeStyle = '#00F0FF';
-            ctx.fillStyle = 'rgba(0, 240, 255, 0.1)';
-            ctx.lineWidth = 2 * scale;
-            ctx.fillRect(centerX - ghostWidth/2, ghostY, ghostWidth, ghostHeight);
-            ctx.strokeRect(centerX - ghostWidth/2, ghostY, ghostWidth, ghostHeight);
+            drawCar(ctx, centerX, ghostY, ghostWidth, ghostHeight, { ...carStyle, color: '#00F0FF', accent: '#FFFFFF' }, 0, 0);
             if (opponentName && scale > 0.3) {
                 ctx.globalAlpha = 0.8;
                 ctx.fillStyle = '#00F0FF';
@@ -276,20 +322,7 @@ export function RaceEngine() {
       const shake = (physics.state.rpm / PHYSICS_CONSTANTS.MAX_RPM) * 3;
       const shakeX = (Math.random() - 0.5) * shake;
       const shakeY = (Math.random() - 0.5) * shake;
-      // Shadow
-      ctx.fillStyle = 'rgba(0,0,0,0.5)';
-      ctx.beginPath();
-      ctx.ellipse(centerX + shakeX, carY + carH - 10 + shakeY, carW/1.5, 10, 0, 0, Math.PI * 2);
-      ctx.fill();
-      // Body (Dynamic Color)
-      ctx.fillStyle = carStyle.color;
-      ctx.strokeStyle = carStyle.accent;
-      ctx.lineWidth = 3;
-      ctx.shadowBlur = 15;
-      ctx.shadowColor = carStyle.accent;
-      ctx.fillRect(centerX - carW/2 + shakeX, carY + shakeY, carW, carH);
-      ctx.strokeRect(centerX - carW/2 + shakeX, carY + shakeY, carW, carH);
-      ctx.shadowBlur = 0;
+      drawCar(ctx, centerX, carY, carW, carH, carStyle, shakeX, shakeY);
       // Exhaust
       if (physics.state.throttle) {
           ctx.fillStyle = '#FFA500';
@@ -300,6 +333,26 @@ export function RaceEngine() {
           ctx.arc(centerX + 20 + shakeX, carY + carH + shakeY, 5 + Math.random() * 8, 0, Math.PI * 2);
           ctx.fill();
           ctx.shadowBlur = 0;
+      }
+      // --- SPEED LINES ---
+      if (physics.state.speed > 28) { // > ~100 km/h
+          const speedFactor = (physics.state.speed - 28) / 50; // 0 to 1+
+          const lineCount = Math.floor(speedFactor * 20);
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+          ctx.lineWidth = 2;
+          for(let i=0; i<lineCount; i++) {
+              const angle = Math.random() * Math.PI * 2;
+              const length = 50 + Math.random() * 100 * speedFactor;
+              const startDist = 100 + Math.random() * 200;
+              const x1 = centerX + Math.cos(angle) * startDist;
+              const y1 = horizonY + Math.sin(angle) * startDist; // Radiate from horizon center
+              const x2 = centerX + Math.cos(angle) * (startDist + length);
+              const y2 = horizonY + Math.sin(angle) * (startDist + length);
+              ctx.beginPath();
+              ctx.moveTo(x1, y1);
+              ctx.lineTo(x2, y2);
+              ctx.stroke();
+          }
       }
       // --- WEATHER RENDERING ---
       if (weather === 'RAIN' || weather === 'NEON_STORM') {
@@ -356,6 +409,65 @@ export function RaceEngine() {
       </AnimatePresence>
     </div>
   );
+}
+// Helper to draw detailed car
+function drawCar(
+    ctx: CanvasRenderingContext2D, 
+    x: number, 
+    y: number, 
+    w: number, 
+    h: number, 
+    style: CarStyle, 
+    shakeX: number, 
+    shakeY: number
+) {
+    const cx = x + shakeX;
+    const cy = y + shakeY;
+    const hw = w/2;
+    // Shadow
+    ctx.fillStyle = 'rgba(0,0,0,0.6)';
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + h - 5, w/1.4, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Body Base
+    ctx.fillStyle = style.color;
+    ctx.beginPath();
+    // Rounded chassis shape
+    ctx.moveTo(cx - hw + 10, cy);
+    ctx.lineTo(cx + hw - 10, cy);
+    ctx.quadraticCurveTo(cx + hw, cy, cx + hw, cy + 20);
+    ctx.lineTo(cx + hw, cy + h - 10);
+    ctx.quadraticCurveTo(cx + hw, cy + h, cx + hw - 10, cy + h);
+    ctx.lineTo(cx - hw + 10, cy + h);
+    ctx.quadraticCurveTo(cx - hw, cy + h, cx - hw, cy + h - 10);
+    ctx.lineTo(cx - hw, cy + 20);
+    ctx.quadraticCurveTo(cx - hw, cy, cx - hw + 10, cy);
+    ctx.fill();
+    // Accent Stripes
+    ctx.fillStyle = style.accent;
+    ctx.fillRect(cx - 10, cy, 20, h);
+    // Windshield (Rear view)
+    ctx.fillStyle = '#111';
+    ctx.beginPath();
+    ctx.moveTo(cx - hw + 15, cy + 10);
+    ctx.lineTo(cx + hw - 15, cy + 10);
+    ctx.lineTo(cx + hw - 10, cy + 40);
+    ctx.lineTo(cx - hw + 10, cy + 40);
+    ctx.fill();
+    // Tail Lights
+    ctx.fillStyle = '#FF0000';
+    ctx.shadowColor = '#FF0000';
+    ctx.shadowBlur = 15;
+    ctx.fillRect(cx - hw + 5, cy + 15, 10, 20);
+    ctx.fillRect(cx + hw - 15, cy + 15, 10, 20);
+    ctx.shadowBlur = 0;
+    // Glow underbody
+    ctx.shadowColor = style.accent;
+    ctx.shadowBlur = 20;
+    ctx.strokeStyle = style.accent;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(cx - hw, cy + h - 5, w, 2);
+    ctx.shadowBlur = 0;
 }
 function calculateGrade(timeMs: number): 'S' | 'A' | 'B' | 'C' {
   const seconds = timeMs / 1000;

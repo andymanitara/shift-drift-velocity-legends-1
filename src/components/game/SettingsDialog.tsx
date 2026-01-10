@@ -1,5 +1,5 @@
 import React from 'react';
-import { Settings, Volume2, VolumeX, Smartphone, AlertTriangle, RotateCcw, Gamepad2, ArrowUp, Zap } from 'lucide-react';
+import { Settings, Volume2, VolumeX, Smartphone, AlertTriangle, RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -86,38 +86,13 @@ export function SettingsDialog() {
               className="data-[state=checked]:bg-neon-pink"
             />
           </div>
-          {/* Controls Guide */}
-          <div className="pt-4 border-t border-white/10 space-y-3">
-            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-gray-400">
-              <Gamepad2 className="w-4 h-4" /> Controls Guide
-            </div>
-            <div className="flex gap-2 h-24">
-              {/* Left Side - Shift */}
-              <div className="flex-1 bg-white/5 border border-white/10 rounded-lg flex flex-col items-center justify-center gap-1 text-center p-2 relative overflow-hidden group">
-                <div className="absolute inset-0 bg-gradient-to-br from-neon-blue/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-                <ArrowUp className="w-6 h-6 text-neon-blue mb-1" />
-                <span className="text-[10px] text-gray-400 font-mono uppercase">Tap Left Area</span>
-                <span className="text-xs font-bold text-white">SHIFT GEAR</span>
-              </div>
-              {/* Right Side - Gas */}
-              <div className="flex-1 bg-white/5 border border-white/10 rounded-lg flex flex-col items-center justify-center gap-1 text-center p-2 relative overflow-hidden group">
-                <div className="absolute inset-0 bg-gradient-to-bl from-neon-pink/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-                <Zap className="w-6 h-6 text-neon-pink mb-1" />
-                <span className="text-[10px] text-gray-400 font-mono uppercase">Hold Right Area</span>
-                <span className="text-xs font-bold text-white">GAS / REV</span>
-              </div>
-            </div>
-            <p className="text-[10px] text-center text-neon-blue font-mono">
-              Tip: Perfect Shift in the Green Zone for a speed boost.
-            </p>
-          </div>
           {/* Danger Zone */}
           <div className="pt-4 border-t border-white/10">
             <div className="flex items-center gap-2 mb-3 text-red-500 text-xs font-bold uppercase tracking-widest">
               <AlertTriangle className="w-3 h-3" /> Danger Zone
             </div>
-            <Button
-              variant="destructive"
+            <Button 
+              variant="destructive" 
               className="w-full bg-red-500/10 hover:bg-red-500/20 text-red-500 border border-red-500/50"
               onClick={handleResetTutorial}
             >
