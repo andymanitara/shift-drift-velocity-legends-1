@@ -8,7 +8,6 @@ import { audioManager } from '@/game/AudioManager';
 export function SplashView() {
   const [isEntering, setIsEntering] = useState(false);
   const initAuth = useUserStore(s => s.initAuth);
-  const user = useUserStore(s => s.user);
   const setGameState = useGameStore(s => s.setGameState);
   const setGameMode = useGameStore(s => s.setGameMode);
   const handleEnter = async () => {
@@ -18,11 +17,7 @@ export function SplashView() {
     audioManager.playSfx('start');
     // Initialize Auth (Guest)
     await initAuth();
-    // We need to check the user state AFTER initAuth resolves
-    // Since we can't easily access the updated store state immediately in the same closure 
-    // without a ref or subscription, we'll rely on the fact that initAuth sets the user in the store.
-    // However, for safety, we can check the localStorage or just wait a tick.
-    // Better: useUserStore.getState().user
+    // Check user state
     const currentUser = useUserStore.getState().user;
     setTimeout(() => {
       if (currentUser && currentUser.totalRaces === 0) {
@@ -30,7 +25,7 @@ export function SplashView() {
         setGameMode('TUTORIAL');
         setGameState('RACING'); // Tutorial starts directly in engine
       } else {
-        // Returning User -> Garage
+        // Returning User -> Home (MENU)
         setGameState('MENU');
       }
     }, 1500); // Fake loading for dramatic effect
@@ -69,7 +64,7 @@ export function SplashView() {
         <div className="h-20 flex items-center justify-center">
           {isEntering ? (
             <motion.div 
-              initial={{ opacity: 0 }} 
+              initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               className="flex flex-col items-center gap-2 text-neon-blue"
             >
@@ -94,7 +89,7 @@ export function SplashView() {
       </motion.div>
       {/* Footer */}
       <div className="absolute bottom-8 text-xs text-muted-foreground font-mono">
-        v0.2.0 • AURELIA ENGINE
+        v0.3.0 • AURELIA ENGINE
       </div>
     </div>
   );

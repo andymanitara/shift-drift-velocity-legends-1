@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type { RunTelemetry } from '@shared/types';
-export type GameState = 'SPLASH' | 'MENU' | 'COUNTDOWN' | 'RACING' | 'FINISHED' | 'LEADERBOARD' | 'HOUSE' | 'PROFILE';
+export type GameState = 'SPLASH' | 'MENU' | 'GARAGE' | 'COUNTDOWN' | 'RACING' | 'FINISHED' | 'LEADERBOARD' | 'HOUSE' | 'PROFILE';
 export type GameMode = 'QUICK' | 'DAILY' | 'RANKED' | 'TUTORIAL';
 interface RunStats {
   timeMs: number;

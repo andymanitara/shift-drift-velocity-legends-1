@@ -2,6 +2,7 @@ import React from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useGameStore } from '@/store/gameStore';
 import { RaceEngine } from '@/game/RaceEngine';
+import { HomeView } from '@/components/game/HomeView';
 import { GarageView } from '@/components/game/GarageView';
 import { ResultsView } from '@/components/game/ResultsView';
 import { LeaderboardView } from '@/components/game/LeaderboardView';
@@ -27,7 +28,29 @@ export function HomePage() {
         )}
         {gameState === 'MENU' && (
           <motion.div
-            key="menu"
+            key="home"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="h-full"
+          >
+            <HomeView />
+          </motion.div>
+        )}
+        {gameState === 'HOUSE' && (
+          <motion.div
+            key="house"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="h-full"
+          >
+            <HouseView />
+          </motion.div>
+        )}
+        {gameState === 'GARAGE' && (
+          <motion.div
+            key="garage"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -67,17 +90,6 @@ export function HomePage() {
             className="h-full"
           >
             <LeaderboardView />
-          </motion.div>
-        )}
-        {gameState === 'HOUSE' && (
-          <motion.div
-            key="house"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="h-full"
-          >
-            <HouseView />
           </motion.div>
         )}
         {gameState === 'PROFILE' && (

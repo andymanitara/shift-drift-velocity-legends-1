@@ -101,14 +101,14 @@ export function ResultsView() {
       {/* Background Effects */}
       <div className="absolute inset-0 bg-gradient-to-b from-black via-background to-background z-0" />
       <div className={`absolute top-0 left-0 right-0 h-1/2 opacity-20 blur-3xl ${isWin || isTutorial ? 'bg-neon-blue' : 'bg-neon-pink'}`} />
-      <motion.div
+      <motion.div 
         initial={{ scale: 0.9, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
         className="relative z-10 w-full max-w-md space-y-8"
       >
         {/* Header Grade */}
         <div className="text-center space-y-2">
-          <motion.div
+          <motion.div 
             initial={{ y: -20, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
             transition={{ delay: 0.2 }}
@@ -190,12 +190,12 @@ export function ResultsView() {
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={chartData}>
                 <YAxis domain={[0, 9000]} hide />
-                <Line
-                  type="monotone"
-                  dataKey="rpm"
-                  stroke={isWin || isTutorial ? "#00F0FF" : "#FF003C"}
-                  strokeWidth={2}
-                  dot={false}
+                <Line 
+                  type="monotone" 
+                  dataKey="rpm" 
+                  stroke={isWin || isTutorial ? "#00F0FF" : "#FF003C"} 
+                  strokeWidth={2} 
+                  dot={false} 
                 />
               </LineChart>
             </ResponsiveContainer>
@@ -206,7 +206,7 @@ export function ResultsView() {
           {isTutorial ? (
             <Button onClick={resetToMenu} className="w-full h-14 text-lg font-display italic uppercase btn-neon">
               <Home className="mr-2 w-5 h-5" />
-              Enter Garage
+              Enter Home
             </Button>
           ) : (
             <>
@@ -217,7 +217,7 @@ export function ResultsView() {
               <div className="grid grid-cols-2 gap-3">
                 <Button onClick={resetToMenu} variant="outline" className="h-12 border-white/10 bg-white/5 hover:bg-white/10 text-white">
                   <Home className="mr-2 w-4 h-4" />
-                  Garage
+                  Home
                 </Button>
                 <Button onClick={handleShare} variant="outline" className="h-12 border-white/10 bg-white/5 hover:bg-white/10 text-white">
                   <Share2 className="mr-2 w-4 h-4" />
