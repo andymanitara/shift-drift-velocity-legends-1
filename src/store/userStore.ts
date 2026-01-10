@@ -31,6 +31,7 @@ const sanitizeUser = (user: UserProfile): UserProfile => {
     currency: typeof user.currency === 'number' ? user.currency : 0,
     totalRaces: typeof user.totalRaces === 'number' ? user.totalRaces : 0,
     bestTime: typeof user.bestTime === 'number' ? user.bestTime : Infinity,
+    bestGhostId: user.bestGhostId || undefined,
   };
 };
 export const useUserStore = create<UserStore>((set, get) => ({

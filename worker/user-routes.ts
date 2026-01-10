@@ -26,6 +26,7 @@ export function userRoutes(app: Hono<{ Bindings: Env }>) {
       currency: 0,
       unlockedCars: ['default'],
       equippedCarId: 'default',
+      bestGhostId: undefined,
       trophies: [],
       houseTier: 1,
       tutorialCompleted: false
@@ -112,10 +113,11 @@ export function userRoutes(app: Hono<{ Bindings: Env }>) {
     if (Math.abs(body.timeMs - lastPoint.t) > 1000) {
         return bad(c, 'Validation failed: Timestamp mismatch');
     }
-    // 1. Update User Stats
-    const updatedUser = await userEntity.updateStats(body);
-    // 2. Save Ghost
+    // Generate Ghost ID upfront so we can link it in UserEntity if it's a PB
     const ghostId = crypto.randomUUID();
+    // 1. Update User Stats (Pass ghostId to potentially set as PB)
+    const updatedUser = await userEntity.updateStats(body, ghostId);
+    // 2. Save Ghost
     const ghostEntity = new GhostEntity(c.env, ghostId);
     await ghostEntity.saveGhost({
       id: ghostId,

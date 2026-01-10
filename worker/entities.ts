@@ -20,11 +20,12 @@ export class UserEntity extends IndexedEntity<UserProfile> {
     currency: 0,
     unlockedCars: ['default'],
     equippedCarId: 'default',
+    bestGhostId: undefined,
     trophies: [],
     houseTier: 1,
     tutorialCompleted: false
   };
-  async updateStats(result: RaceSubmission): Promise<UserProfile> {
+  async updateStats(result: RaceSubmission, ghostId?: string): Promise<UserProfile> {
     return this.mutate(state => {
       // Handle Tutorial Mode
       if (result.mode === 'TUTORIAL') {
@@ -64,6 +65,7 @@ export class UserEntity extends IndexedEntity<UserProfile> {
       return {
         ...state,
         bestTime: Math.min(state.bestTime, result.timeMs),
+        bestGhostId: isNewBest && ghostId ? ghostId : state.bestGhostId,
         totalRaces: newTotalRaces,
         currency: state.currency + earned,
         trophies: newTrophies,

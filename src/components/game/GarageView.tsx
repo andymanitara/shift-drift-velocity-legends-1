@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Play, Trophy, User, Calendar, Home, Lock, CloudRain, Sun, Check, Ghost } from 'lucide-react';
+import { Play, Trophy, User, Calendar, Home, Lock, CloudRain, Sun, Check, Ghost, Zap } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { useGameStore } from '@/store/gameStore';
@@ -16,6 +16,7 @@ export function GarageView() {
   const setGameState = useGameStore(s => s.setGameState);
   const setGameMode = useGameStore(s => s.setGameMode);
   const setupGhostRace = useGameStore(s => s.setupGhostRace);
+  const clearGhost = useGameStore(s => s.clearGhost);
   const user = useUserStore(s => s.user);
   const isLoading = useUserStore(s => s.isLoading);
   const dailyConfig = useUserStore(s => s.dailyConfig);
@@ -23,6 +24,7 @@ export function GarageView() {
   const equipCar = useUserStore(s => s.equipCar);
   const [selectedCarId, setSelectedCarId] = useState<string>('default');
   const [loadingGhost, setLoadingGhost] = useState(false);
+  const [startingRace, setStartingRace] = useState(false);
   useEffect(() => {
     fetchDailyConfig();
   }, [fetchDailyConfig]);
@@ -32,8 +34,26 @@ export function GarageView() {
     }
   }, [user?.equippedCarId]);
   const handleStart = async () => {
+    setStartingRace(true);
     setGameMode('QUICK');
     await audioManager.resumeContext();
+    // Attempt to load Personal Best Ghost
+    if (user?.bestGhostId) {
+        try {
+            const ghost = await api<GhostData>(`/api/ghost/${user.bestGhostId}`);
+            if (ghost && ghost.telemetry) {
+                setupGhostRace(ghost.telemetry, "PERSONAL BEST");
+            } else {
+                clearGhost();
+            }
+        } catch (e) {
+            console.error("Failed to load PB ghost", e);
+            clearGhost();
+        }
+    } else {
+        clearGhost();
+    }
+    setStartingRace(false);
     startCountdown();
   };
   const handleDaily = async () => {
@@ -42,6 +62,7 @@ export function GarageView() {
       return;
     }
     setGameMode('DAILY');
+    clearGhost(); // No ghost in daily for now, or could fetch daily top ghost later
     await audioManager.resumeContext();
     startCountdown();
   };
@@ -134,7 +155,7 @@ export function GarageView() {
                 boxShadow: `0 0 30px ${currentStyle.accent}40`
             }}
           >
-             <span className="text-6xl filter drop-shadow-lg">��️</span>
+             <span className="text-6xl filter drop-shadow-lg">🏎️</span>
              {/* Dynamic Car Body Color Overlay (Simulated) */}
              <div
                 className="absolute inset-0 rounded-full opacity-10 mix-blend-overlay"
@@ -223,10 +244,22 @@ export function GarageView() {
         >
           <Button
             onClick={handleStart}
-            className="w-full h-14 text-lg font-display italic uppercase tracking-wider btn-neon group"
+            disabled={startingRace}
+            className="w-full h-14 text-lg font-display italic uppercase tracking-wider btn-neon group relative overflow-hidden"
           >
-            <Play className="mr-2 w-5 h-5 fill-current group-hover:scale-110 transition-transform" />
-            Quick Race
+            {startingRace ? (
+                <span className="animate-pulse">LOADING...</span>
+            ) : (
+                <>
+                    <Play className="mr-2 w-5 h-5 fill-current group-hover:scale-110 transition-transform" />
+                    Quick Race
+                    {user?.bestGhostId && (
+                        <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1 bg-black/40 px-2 py-1 rounded text-[9px] text-neon-blue border border-neon-blue/30">
+                            <Zap className="w-3 h-3" /> VS PB
+                        </div>
+                    )}
+                </>
+            )}
           </Button>
         </motion.div>
         <motion.div

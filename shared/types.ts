@@ -23,6 +23,7 @@ export interface UserProfile extends User {
   currency: number;
   unlockedCars: string[];
   equippedCarId?: string; // New field for cosmetic progression
+  bestGhostId?: string; // ID of the ghost for the personal best run
   trophies: Trophy[];
   houseTier: number; // 1 = Starter, 2 = Upgraded, 3 = Elite
   dailyRank?: number;
