@@ -86,7 +86,9 @@ function runSetupCommands() {
     "bun add @types/three@^0.160.0",
     "bun add @types/howler@^2.2.11",
     "bun add @types/canvas-confetti@^1.6.4",
-    "bun add zod"
+    "bun add zod",
+    "bun add canvas-confetti",
+    "bun add @types/canvas-confetti"
 ];
     
     if (commands.length === 0) {
