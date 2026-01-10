@@ -1,27 +1,53 @@
 import { IndexedEntity, Entity } from "./core-utils";
-import type { UserProfile, LeaderboardEntry, GhostData, RaceSubmission } from "@shared/types";
+import type { UserProfile, LeaderboardEntry, GhostData, RaceSubmission, Trophy } from "@shared/types";
+// TROPHY DEFINITIONS
+const TROPHIES: Record<string, Omit<Trophy, 'dateEarned'>> = {
+  'first_win': { id: 'first_win', name: 'Rookie Win', description: 'Complete your first race', icon: '🏁', condition: 'Finish 1 race' },
+  'sub_10': { id: 'sub_10', name: 'Speed Demon', description: 'Finish in under 10 seconds', icon: '⚡', condition: 'Time < 10s' },
+  'perfect_run': { id: 'perfect_run', name: 'Perfectionist', description: 'Hit 5 perfect shifts in one race', icon: '💎', condition: '5+ Perfect Shifts' },
+  'veteran': { id: 'veteran', name: 'Veteran', description: 'Complete 10 races', icon: '🎖️', condition: '10 Races' },
+  'daily_warrior': { id: 'daily_warrior', name: 'Daily Warrior', description: 'Complete a Daily Challenge', icon: '📅', condition: 'Finish Daily Mode' }
+};
 // USER ENTITY
 export class UserEntity extends IndexedEntity<UserProfile> {
   static readonly entityName = "user";
   static readonly indexName = "users";
-  static readonly initialState: UserProfile = { 
-    id: "", 
+  static readonly initialState: UserProfile = {
+    id: "",
     name: "",
     bestTime: Infinity,
     totalRaces: 0,
     currency: 0,
-    unlockedCars: ['default']
+    unlockedCars: ['default'],
+    trophies: [],
+    houseTier: 1
   };
   async updateStats(result: RaceSubmission): Promise<UserProfile> {
     return this.mutate(state => {
       const isNewBest = result.timeMs < state.bestTime;
-      // Simple currency logic: 100 for finish, +500 for new best
-      const earned = 100 + (isNewBest && state.bestTime !== Infinity ? 500 : 0);
+      // Simple currency logic: 100 for finish, +500 for new best, +200 for daily
+      let earned = 100;
+      if (isNewBest && state.bestTime !== Infinity) earned += 500;
+      if (result.mode === 'DAILY') earned += 200;
+      const newTotalRaces = state.totalRaces + 1;
+      const newTrophies = [...state.trophies];
+      // Check Trophies
+      const addTrophy = (id: string) => {
+        if (!newTrophies.find(t => t.id === id)) {
+          newTrophies.push({ ...TROPHIES[id], dateEarned: Date.now() });
+        }
+      };
+      addTrophy('first_win');
+      if (result.timeMs < 10000) addTrophy('sub_10');
+      if (result.stats.perfectShifts >= 5) addTrophy('perfect_run');
+      if (newTotalRaces >= 10) addTrophy('veteran');
+      if (result.mode === 'DAILY') addTrophy('daily_warrior');
       return {
         ...state,
         bestTime: Math.min(state.bestTime, result.timeMs),
-        totalRaces: state.totalRaces + 1,
-        currency: state.currency + earned
+        totalRaces: newTotalRaces,
+        currency: state.currency + earned,
+        trophies: newTrophies
       };
     });
   }
@@ -67,9 +93,9 @@ export class LeaderboardEntity extends IndexedEntity<LeaderboardState> {
 export class GhostEntity extends IndexedEntity<GhostData> {
   static readonly entityName = "ghost";
   static readonly indexName = "ghosts";
-  static readonly initialState: GhostData = { 
-    id: "", 
-    telemetry: [], 
+  static readonly initialState: GhostData = {
+    id: "",
+    telemetry: [],
     vehicleId: "default",
     userId: "",
     timeMs: 0

@@ -11,6 +11,7 @@ export function ResultsView() {
   const lastRun = useGameStore(s => s.lastRun);
   const resetToMenu = useGameStore(s => s.resetToMenu);
   const startCountdown = useGameStore(s => s.startCountdown);
+  const gameMode = useGameStore(s => s.gameMode);
   const user = useUserStore(s => s.user);
   const submitRace = useUserStore(s => s.submitRace);
   const isSubmitting = useUserStore(s => s.isLoading);
@@ -26,10 +27,11 @@ export function ResultsView() {
         stats: {
           perfectShifts: lastRun.perfectShifts,
           maxSpeed: lastRun.maxSpeed
-        }
+        },
+        mode: gameMode
       });
     }
-  }, [lastRun, user, hasSubmitted, submitRace]);
+  }, [lastRun, user, hasSubmitted, submitRace, gameMode]);
   // Confetti Effect on Win
   useEffect(() => {
     if (lastRun && (lastRun.grade === 'S' || lastRun.grade === 'A')) {
@@ -82,7 +84,7 @@ export function ResultsView() {
             transition={{ delay: 0.2 }}
             className="text-sm font-mono text-muted-foreground uppercase tracking-[0.2em]"
           >
-            Race Complete
+            {gameMode === 'DAILY' ? 'Daily Challenge' : 'Race Complete'}
           </motion.div>
           <motion.div
             initial={{ scale: 0.5, opacity: 0 }}
@@ -125,7 +127,7 @@ export function ResultsView() {
               </div>
             ) : (
               <div className="text-xs text-green-500 font-mono">
-                RESULT SAVED • +100 CR
+                RESULT SAVED • +{gameMode === 'DAILY' ? '200' : '100'} CR
               </div>
             )}
           </div>

@@ -1,19 +1,26 @@
 import { create } from 'zustand';
 import { api } from '@/lib/api-client';
-import type { UserProfile, LeaderboardEntry, RaceSubmission } from '@shared/types';
+import type { UserProfile, LeaderboardEntry, RaceSubmission, DailyChallengeConfig } from '@shared/types';
 interface UserStore {
   user: UserProfile | null;
+  viewedProfile: UserProfile | null;
   leaderboard: LeaderboardEntry[];
+  dailyConfig: DailyChallengeConfig | null;
   isLoading: boolean;
   error: string | null;
   // Actions
   initAuth: () => Promise<void>;
   submitRace: (submission: RaceSubmission) => Promise<void>;
-  fetchLeaderboard: () => Promise<void>;
+  fetchLeaderboard: (id: string) => Promise<void>;
+  fetchDailyConfig: () => Promise<void>;
+  fetchUserProfile: (id: string) => Promise<void>;
+  clearViewedProfile: () => void;
 }
 export const useUserStore = create<UserStore>((set, get) => ({
   user: null,
+  viewedProfile: null,
   leaderboard: [],
+  dailyConfig: null,
   isLoading: false,
   error: null,
   initAuth: async () => {
@@ -21,17 +28,14 @@ export const useUserStore = create<UserStore>((set, get) => ({
     try {
       const storedId = localStorage.getItem('vl_user_id');
       if (storedId) {
-        // Fetch existing
         try {
           const user = await api<UserProfile>(`/api/users/${storedId}`);
           set({ user, isLoading: false });
           return;
         } catch (e) {
-          // If fetch fails (e.g. wiped DB), fall through to create new
           console.warn('Failed to fetch stored user, creating new one');
         }
       }
-      // Create new guest
       const newUser = await api<UserProfile>('/api/auth/guest', { method: 'POST' });
       localStorage.setItem('vl_user_id', newUser.id);
       set({ user: newUser, isLoading: false });
@@ -53,14 +57,33 @@ export const useUserStore = create<UserStore>((set, get) => ({
       set({ error: 'Failed to submit race', isLoading: false });
     }
   },
-  fetchLeaderboard: async () => {
+  fetchLeaderboard: async (id) => {
     set({ isLoading: true, error: null });
     try {
-      const leaderboard = await api<LeaderboardEntry[]>('/api/leaderboard');
+      const leaderboard = await api<LeaderboardEntry[]>(`/api/leaderboard/${id}`);
       set({ leaderboard, isLoading: false });
     } catch (err) {
       console.error('Leaderboard fetch failed:', err);
       set({ error: 'Failed to load leaderboard', isLoading: false });
     }
-  }
+  },
+  fetchDailyConfig: async () => {
+    try {
+      const config = await api<DailyChallengeConfig>('/api/daily-challenge');
+      set({ dailyConfig: config });
+    } catch (err) {
+      console.error('Daily config fetch failed:', err);
+    }
+  },
+  fetchUserProfile: async (id) => {
+    set({ isLoading: true });
+    try {
+      const profile = await api<UserProfile>(`/api/users/${id}`);
+      set({ viewedProfile: profile, isLoading: false });
+    } catch (err) {
+      console.error('Profile fetch failed:', err);
+      set({ error: 'Failed to load profile', isLoading: false });
+    }
+  },
+  clearViewedProfile: () => set({ viewedProfile: null })
 }));

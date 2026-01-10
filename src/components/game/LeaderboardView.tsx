@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowLeft, Trophy, Clock, User, PlayCircle, Loader2 } from 'lucide-react';
+import { ArrowLeft, Trophy, Clock, User, PlayCircle, Loader2, Eye } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useGameStore } from '@/store/gameStore';
 import { useUserStore } from '@/store/userStore';
 import { api } from '@/lib/api-client';
@@ -12,14 +13,19 @@ export function LeaderboardView() {
   const resetToMenu = useGameStore(s => s.resetToMenu);
   const setupGhostRace = useGameStore(s => s.setupGhostRace);
   const startCountdown = useGameStore(s => s.startCountdown);
+  const setGameState = useGameStore(s => s.setGameState);
   const leaderboard = useUserStore(s => s.leaderboard);
   const fetchLeaderboard = useUserStore(s => s.fetchLeaderboard);
+  const fetchUserProfile = useUserStore(s => s.fetchUserProfile);
   const isLoading = useUserStore(s => s.isLoading);
   const currentUser = useUserStore(s => s.user);
   const [loadingGhostId, setLoadingGhostId] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState('daily');
   useEffect(() => {
-    fetchLeaderboard();
-  }, [fetchLeaderboard]);
+    const dateStr = new Date().toISOString().split('T')[0];
+    const id = activeTab === 'daily' ? `daily-${dateStr}` : 'global-alltime';
+    fetchLeaderboard(id);
+  }, [fetchLeaderboard, activeTab]);
   const handleRaceGhost = async (ghostId: string, username: string) => {
     if (!ghostId) return;
     setLoadingGhostId(ghostId);
@@ -38,22 +44,33 @@ export function LeaderboardView() {
       setLoadingGhostId(null);
     }
   };
+  const handleViewProfile = async (userId: string) => {
+    await fetchUserProfile(userId);
+    setGameState('PROFILE');
+  };
   return (
     <div className="min-h-screen bg-background flex flex-col relative overflow-hidden">
       {/* Background */}
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-neon-blue/5 via-background to-background pointer-events-none" />
       {/* Header */}
-      <header className="p-6 z-10 flex items-center gap-4 border-b border-white/5 bg-black/20 backdrop-blur-sm">
-        <Button variant="ghost" size="icon" onClick={resetToMenu} className="text-muted-foreground hover:text-white">
-          <ArrowLeft className="w-6 h-6" />
-        </Button>
-        <div>
-          <h1 className="text-2xl font-display font-bold italic text-white flex items-center gap-2">
-            <Trophy className="w-6 h-6 text-neon-blue" />
-            GLOBAL RANKINGS
-          </h1>
-          <span className="text-xs text-muted-foreground font-mono">DAILY CHALLENGE</span>
+      <header className="p-6 z-10 flex flex-col gap-4 border-b border-white/5 bg-black/20 backdrop-blur-sm">
+        <div className="flex items-center gap-4">
+          <Button variant="ghost" size="icon" onClick={resetToMenu} className="text-muted-foreground hover:text-white">
+            <ArrowLeft className="w-6 h-6" />
+          </Button>
+          <div>
+            <h1 className="text-2xl font-display font-bold italic text-white flex items-center gap-2">
+              <Trophy className="w-6 h-6 text-neon-blue" />
+              LEADERBOARDS
+            </h1>
+          </div>
         </div>
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+          <TabsList className="w-full grid grid-cols-2 bg-white/5">
+            <TabsTrigger value="daily">Daily Challenge</TabsTrigger>
+            <TabsTrigger value="alltime">All Time</TabsTrigger>
+          </TabsList>
+        </Tabs>
       </header>
       {/* List */}
       <main className="flex-1 relative z-10 overflow-hidden p-4 max-w-3xl mx-auto w-full">
@@ -89,8 +106,8 @@ export function LeaderboardView() {
                       `}>
                         {index + 1}
                       </div>
-                      <div className="flex flex-col">
-                        <span className={`font-bold ${entry.userId === currentUser?.id ? 'text-neon-blue' : 'text-white'}`}>
+                      <div className="flex flex-col cursor-pointer" onClick={() => handleViewProfile(entry.userId)}>
+                        <span className={`font-bold hover:underline ${entry.userId === currentUser?.id ? 'text-neon-blue' : 'text-white'}`}>
                           {entry.username}
                         </span>
                         <span className="text-xs text-muted-foreground flex items-center gap-1">
@@ -98,7 +115,7 @@ export function LeaderboardView() {
                         </span>
                       </div>
                     </div>
-                    <div className="flex items-center gap-4">
+                    <div className="flex items-center gap-2 sm:gap-4">
                       <div className="text-right hidden sm:block">
                         <div className="font-mono font-bold text-white text-lg">
                           {(entry.timeMs / 1000).toFixed(3)}s
@@ -107,23 +124,34 @@ export function LeaderboardView() {
                           <Clock className="w-3 h-3" /> {new Date(entry.date).toLocaleDateString()}
                         </div>
                       </div>
-                      {entry.ghostId && entry.userId !== currentUser?.id && (
-                        <Button 
-                          size="sm" 
-                          variant="outline" 
-                          className="border-neon-blue/30 text-neon-blue hover:bg-neon-blue/10"
-                          onClick={() => handleRaceGhost(entry.ghostId!, entry.username)}
-                          disabled={loadingGhostId === entry.ghostId}
+                      <div className="flex gap-1">
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="h-8 w-8 text-muted-foreground hover:text-white"
+                          onClick={() => handleViewProfile(entry.userId)}
                         >
-                          {loadingGhostId === entry.ghostId ? (
-                            <Loader2 className="w-4 h-4 animate-spin" />
-                          ) : (
-                            <>
-                              <PlayCircle className="w-4 h-4 mr-1" /> VS
-                            </>
-                          )}
+                          <Eye className="w-4 h-4" />
                         </Button>
-                      )}
+                        {entry.ghostId && entry.userId !== currentUser?.id && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-8 border-neon-blue/30 text-neon-blue hover:bg-neon-blue/10"
+                            onClick={() => handleRaceGhost(entry.ghostId!, entry.username)}
+                            disabled={loadingGhostId === entry.ghostId}
+                          >
+                            {loadingGhostId === entry.ghostId ? (
+                              <Loader2 className="w-4 h-4 animate-spin" />
+                            ) : (
+                              <>
+                                <PlayCircle className="w-4 h-4 sm:mr-1" /> 
+                                <span className="hidden sm:inline">VS</span>
+                              </>
+                            )}
+                          </Button>
+                        )}
+                      </div>
                     </div>
                   </motion.div>
                 ))

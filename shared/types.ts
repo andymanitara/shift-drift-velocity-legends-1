@@ -3,6 +3,15 @@ export interface ApiResponse<T = unknown> {
   data?: T;
   error?: string;
 }
+// Trophies & Achievements
+export interface Trophy {
+  id: string;
+  name: string;
+  description: string;
+  icon: string; // emoji or icon name
+  condition: string; // description of how to get it
+  dateEarned?: number;
+}
 // User Profile
 export interface User {
   id: string;
@@ -13,6 +22,10 @@ export interface UserProfile extends User {
   totalRaces: number;
   currency: number;
   unlockedCars: string[];
+  trophies: Trophy[];
+  houseTier: number; // 1 = Starter, 2 = Upgraded, 3 = Elite
+  dailyRank?: number;
+  weeklyRank?: number;
 }
 // Telemetry for Ghost Replays
 export interface TelemetryPoint {
@@ -33,6 +46,7 @@ export interface RaceSubmission {
     perfectShifts: number;
     maxSpeed: number;
   };
+  mode?: 'QUICK' | 'DAILY' | 'RANKED';
 }
 // Leaderboard
 export interface LeaderboardEntry {
@@ -42,6 +56,7 @@ export interface LeaderboardEntry {
   date: number; // epoch
   ghostId?: string;
   rank?: number; // Populated on retrieval
+  trophyCount?: number;
 }
 // Ghost Data Storage
 export interface GhostData {
@@ -50,6 +65,15 @@ export interface GhostData {
   vehicleId: string;
   userId: string;
   timeMs: number;
+  mode?: string;
+}
+// Daily Challenge Configuration
+export interface DailyChallengeConfig {
+  date: string; // YYYY-MM-DD
+  seed: number;
+  weather: 'CLEAR' | 'RAIN' | 'NEON_STORM';
+  gearWindowMod: number; // 1.0 = normal, 0.8 = tighter
+  leaderboardId: string;
 }
 // Minimal real-world chat example types (kept for backward compatibility if needed)
 export interface Chat {

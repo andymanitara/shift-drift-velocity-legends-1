@@ -14,15 +14,15 @@ class AudioManager {
     this.sounds.set('shift', new Howl({ src: [ASSETS.SFX_SHIFT_UP], volume: 0.6 }));
     this.sounds.set('finish', new Howl({ src: [ASSETS.SFX_FINISH], volume: 0.7 }));
     // Engine sounds need looping
-    this.sounds.set('engine_idle', new Howl({ 
-      src: [ASSETS.SFX_ENGINE_IDLE], 
-      loop: true, 
+    this.sounds.set('engine_idle', new Howl({
+      src: [ASSETS.SFX_ENGINE_IDLE],
+      loop: true,
       volume: 0.3,
       rate: 1.0
     }));
-    this.sounds.set('engine_rev', new Howl({ 
-      src: [ASSETS.SFX_ENGINE_REV], 
-      loop: true, 
+    this.sounds.set('engine_rev', new Howl({
+      src: [ASSETS.SFX_ENGINE_REV],
+      loop: true,
       volume: 0.0, // Start silent, blend in
       rate: 1.0
     }));

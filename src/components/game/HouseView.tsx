@@ -1,111 +1,76 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { ArrowLeft, Trophy, Car, Star } from 'lucide-react';
+import { ArrowLeft, Trophy, Home, Star } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { ScrollArea } from '@/components/ui/scroll-area';
 import { useGameStore } from '@/store/gameStore';
 import { useUserStore } from '@/store/userStore';
 export function HouseView() {
-  const setGameState = useGameStore(s => s.setGameState);
+  const resetToMenu = useGameStore(s => s.resetToMenu);
   const user = useUserStore(s => s.user);
   if (!user) return null;
-  const trophies = user.trophies || [];
-  const houseTier = user.houseTier || 1;
   return (
-    <div className="h-full flex flex-col relative overflow-hidden bg-black">
-      {/* Rendered Loft Background */}
-      <div className="absolute inset-0 z-0">
-        {/* Wall Gradient */}
-        <div className="absolute inset-0 bg-gradient-to-b from-gray-900 to-black" />
-        {/* Window with City View */}
-        <div className="absolute top-10 right-10 w-32 h-48 bg-blue-900/20 border-4 border-black rounded-lg overflow-hidden shadow-[0_0_50px_rgba(0,100,255,0.1)]">
-            <div className="absolute inset-0 bg-[url('https://images.unsplash.com/photo-1477959858617-67f85cf4f1df?q=80&w=300&auto=format&fit=crop')] bg-cover opacity-50 mix-blend-screen" />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent" />
-            {/* Window Frame */}
-            <div className="absolute top-1/2 left-0 right-0 h-2 bg-black" />
-            <div className="absolute top-0 bottom-0 left-1/2 w-2 bg-black" />
-        </div>
-        {/* Ambient Light */}
-        <div className="absolute top-0 right-0 w-full h-full bg-gradient-to-bl from-blue-500/10 to-transparent pointer-events-none" />
-      </div>
+    <div className="min-h-screen bg-background flex flex-col relative overflow-hidden">
+      {/* Background */}
+      <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-purple-900/20 via-background to-background pointer-events-none" />
       {/* Header */}
-      <header className="p-4 z-10 flex items-center gap-4 pt-safe">
-        <Button variant="ghost" size="icon" onClick={() => setGameState('MENU')} className="text-white/70 hover:text-white hover:bg-white/10">
+      <header className="p-6 z-10 flex items-center gap-4 border-b border-white/5 bg-black/20 backdrop-blur-sm">
+        <Button variant="ghost" size="icon" onClick={resetToMenu} className="text-muted-foreground hover:text-white">
           <ArrowLeft className="w-6 h-6" />
         </Button>
         <div>
-          <h1 className="text-xl font-display font-bold italic text-white tracking-wider">MY CRIB</h1>
-          <span className="text-xs text-neon-blue font-mono">TIER {houseTier} LOFT</span>
+          <h1 className="text-2xl font-display font-bold italic text-white flex items-center gap-2">
+            <Home className="w-6 h-6 text-purple-500" />
+            MY CRIB
+          </h1>
+          <span className="text-xs text-muted-foreground font-mono">TIER {user.houseTier} APARTMENT</span>
         </div>
       </header>
-      <main className="flex-1 relative z-10 p-6 flex flex-col gap-8 overflow-y-auto">
-        {/* Trophy Shelf Area */}
-        <div className="flex-1 flex flex-col justify-center">
-            <div className="bg-black/40 border border-white/10 rounded-xl p-6 backdrop-blur-sm relative overflow-hidden">
-                <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-transparent via-white/20 to-transparent" />
-                <h2 className="text-sm font-bold text-white mb-6 flex items-center gap-2 uppercase tracking-wider opacity-80">
-                    <Trophy className="w-4 h-4 text-yellow-500" /> Trophy Case
-                </h2>
-                {/* Shelf Grid */}
-                <div className="grid grid-cols-3 gap-4">
-                    {/* Render slots (5 slots for visual balance) */}
-                    {[0, 1, 2, 3, 4, 5].map((i) => {
-                        const trophy = trophies[i];
-                        return (
-                            <motion.div 
-                                key={i}
-                                initial={{ opacity: 0, y: 10 }}
-                                animate={{ opacity: 1, y: 0 }}
-                                transition={{ delay: i * 0.1 }}
-                                className="aspect-square bg-white/5 rounded-lg border border-white/5 flex flex-col items-center justify-center relative group"
-                            >
-                                {trophy ? (
-                                    <>
-                                        <div className="text-3xl drop-shadow-[0_0_10px_rgba(255,215,0,0.5)] transform group-hover:scale-110 transition-transform">
-                                            {trophy.icon}
-                                        </div>
-                                        <div className="absolute bottom-1 text-[8px] text-white/70 font-mono truncate w-full text-center px-1">
-                                            {trophy.name}
-                                        </div>
-                                    </>
-                                ) : (
-                                    <div className="w-8 h-1 bg-white/10 rounded-full mt-4" /> // Empty stand
-                                )}
-                                {/* Shelf lighting */}
-                                <div className="absolute top-0 inset-x-0 h-full bg-gradient-to-b from-white/5 to-transparent pointer-events-none" />
-                            </motion.div>
-                        );
-                    })}
-                </div>
-                {/* Shelf Base */}
-                <div className="mt-6 h-2 bg-white/20 rounded-full shadow-[0_5px_15px_rgba(0,0,0,0.5)]" />
-            </div>
-        </div>
-        {/* Garage Entry - Hero Action */}
-        <motion.div
-            initial={{ y: 20, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            transition={{ delay: 0.3 }}
+      <main className="flex-1 relative z-10 overflow-hidden p-4 max-w-3xl mx-auto w-full flex flex-col gap-6">
+        {/* House Visual */}
+        <motion.div 
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="w-full aspect-video bg-black/40 border border-white/10 rounded-xl overflow-hidden relative group"
         >
-            <Button
-                onClick={() => setGameState('GARAGE')}
-                className="w-full h-24 bg-gradient-to-r from-gray-900 to-gray-800 border border-white/20 hover:border-neon-blue text-white group relative overflow-hidden rounded-xl shadow-2xl"
-            >
-                {/* Garage Door Visual */}
-                <div className="absolute inset-0 flex flex-col opacity-30">
-                    {[...Array(6)].map((_, i) => (
-                        <div key={i} className="flex-1 border-b border-black/50 bg-gradient-to-b from-white/5 to-transparent" />
-                    ))}
-                </div>
-                <div className="relative z-10 flex flex-col items-center gap-2">
-                    <div className="flex items-center gap-3 text-2xl font-display italic uppercase tracking-widest text-neon-blue group-hover:text-white transition-colors">
-                        <Car className="w-8 h-8" /> ENTER GARAGE
-                    </div>
-                    <span className="text-xs font-mono text-muted-foreground group-hover:text-neon-blue transition-colors">
-                        MANAGE COLLECTION • EQUIP CARS
-                    </span>
-                </div>
-            </Button>
+          <div className="absolute inset-0 bg-gradient-to-t from-black/80 to-transparent z-10" />
+          {/* Placeholder for 3D House or Image */}
+          <div className="absolute inset-0 flex items-center justify-center text-muted-foreground/20 text-9xl">
+            🏠
+          </div>
+          <div className="absolute bottom-4 left-4 z-20">
+            <h3 className="text-xl font-bold text-white">Neon Loft</h3>
+            <p className="text-sm text-muted-foreground">Downtown Sector 7</p>
+          </div>
         </motion.div>
+        {/* Trophy Case */}
+        <div className="flex-1 flex flex-col min-h-0">
+          <h2 className="text-lg font-bold text-white mb-4 flex items-center gap-2">
+            <Trophy className="w-5 h-5 text-yellow-500" /> Trophy Case
+          </h2>
+          <ScrollArea className="flex-1 bg-black/20 rounded-xl border border-white/5 p-4">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+              {user.trophies.length === 0 ? (
+                <div className="col-span-full text-center py-10 text-muted-foreground">
+                  No trophies yet. Go race!
+                </div>
+              ) : (
+                user.trophies.map((trophy) => (
+                  <motion.div
+                    key={trophy.id}
+                    initial={{ scale: 0.9, opacity: 0 }}
+                    animate={{ scale: 1, opacity: 1 }}
+                    className="aspect-square bg-white/5 rounded-lg flex flex-col items-center justify-center p-4 hover:bg-white/10 transition-colors border border-white/5 hover:border-yellow-500/50"
+                  >
+                    <div className="text-4xl mb-2">{trophy.icon}</div>
+                    <div className="text-sm font-bold text-white text-center">{trophy.name}</div>
+                    <div className="text-xs text-muted-foreground text-center mt-1">{trophy.description}</div>
+                  </motion.div>
+                ))
+              )}
+            </div>
+          </ScrollArea>
+        </div>
       </main>
     </div>
   );

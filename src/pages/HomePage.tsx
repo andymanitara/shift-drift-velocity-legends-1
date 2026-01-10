@@ -6,6 +6,8 @@ import { RaceEngine } from '@/game/RaceEngine';
 import { GarageView } from '@/components/game/GarageView';
 import { ResultsView } from '@/components/game/ResultsView';
 import { LeaderboardView } from '@/components/game/LeaderboardView';
+import { HouseView } from '@/components/game/HouseView';
+import { ProfileView } from '@/components/game/ProfileView';
 import { AppLayout } from '@/components/layout/AppLayout';
 export function HomePage() {
   const gameState = useGameStore(s => s.gameState);
@@ -58,6 +60,28 @@ export function HomePage() {
             className="h-full"
           >
             <LeaderboardView />
+          </motion.div>
+        )}
+        {gameState === 'HOUSE' && (
+          <motion.div
+            key="house"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="h-full"
+          >
+            <HouseView />
+          </motion.div>
+        )}
+        {gameState === 'PROFILE' && (
+          <motion.div
+            key="profile"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="h-full"
+          >
+            <ProfileView />
           </motion.div>
         )}
       </AnimatePresence>

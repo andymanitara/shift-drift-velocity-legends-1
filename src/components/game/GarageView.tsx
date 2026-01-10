@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { Play, Trophy, Settings, Lock, Volume2, VolumeX, User, Calendar } from 'lucide-react';
+import { Play, Trophy, Settings, Volume2, VolumeX, User, Calendar, Home } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { useGameStore } from '@/store/gameStore';
@@ -9,11 +9,22 @@ import { audioManager } from '@/game/AudioManager';
 export function GarageView() {
   const startCountdown = useGameStore(s => s.startCountdown);
   const setGameState = useGameStore(s => s.setGameState);
+  const setGameMode = useGameStore(s => s.setGameMode);
   const isAudioEnabled = useGameStore(s => s.isAudioEnabled);
   const toggleAudio = useGameStore(s => s.toggleAudio);
   const user = useUserStore(s => s.user);
   const isLoading = useUserStore(s => s.isLoading);
+  const fetchDailyConfig = useUserStore(s => s.fetchDailyConfig);
+  useEffect(() => {
+    fetchDailyConfig();
+  }, [fetchDailyConfig]);
   const handleStart = async () => {
+    setGameMode('QUICK');
+    await audioManager.resumeContext();
+    startCountdown();
+  };
+  const handleDaily = async () => {
+    setGameMode('DAILY');
     await audioManager.resumeContext();
     startCountdown();
   };
@@ -21,18 +32,15 @@ export function GarageView() {
     toggleAudio();
     audioManager.toggleMute();
   };
-  const handleLeaderboard = () => {
-    setGameState('LEADERBOARD');
-  };
   return (
     <div className="min-h-screen bg-background flex flex-col relative overflow-hidden">
       {/* Background Ambience */}
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_10%,_var(--tw-gradient-stops))] from-neon-blue/10 via-background to-background pointer-events-none" />
       {/* Header */}
       <header className="flex justify-between items-center p-6 z-10">
-        <div className="flex flex-col">
+        <div className="flex flex-col cursor-pointer" onClick={() => setGameState('PROFILE')}>
           <h1 className="text-2xl font-display font-bold italic text-white">GARAGE</h1>
-          <div className="flex items-center gap-2 text-xs text-neon-blue font-mono">
+          <div className="flex items-center gap-2 text-xs text-neon-blue font-mono hover:text-white transition-colors">
             {isLoading ? (
               <span className="animate-pulse">LOADING PROFILE...</span>
             ) : (
@@ -49,8 +57,8 @@ export function GarageView() {
           <Button variant="ghost" size="icon" onClick={handleToggleAudio} className="text-muted-foreground hover:text-white">
             {isAudioEnabled ? <Volume2 className="w-5 h-5" /> : <VolumeX className="w-5 h-5" />}
           </Button>
-          <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-white">
-            <Settings className="w-5 h-5" />
+          <Button variant="ghost" size="icon" onClick={() => setGameState('HOUSE')} className="text-muted-foreground hover:text-white">
+            <Home className="w-5 h-5" />
           </Button>
         </div>
       </header>
@@ -87,13 +95,6 @@ export function GarageView() {
             </div>
             <Progress value={user?.bestTime && user.bestTime < 15000 ? 80 : 40} className="h-1.5 bg-secondary/20" />
           </div>
-          <div className="space-y-1">
-            <div className="flex justify-between text-xs uppercase tracking-wider text-muted-foreground">
-              <span>Total Races</span>
-              <span className="text-white">{user?.totalRaces || 0}</span>
-            </div>
-            <Progress value={Math.min(100, (user?.totalRaces || 0) * 2)} className="h-1.5 bg-secondary/20" />
-          </div>
         </motion.div>
       </main>
       {/* Footer Actions */}
@@ -104,7 +105,7 @@ export function GarageView() {
           transition={{ delay: 0.4 }}
         >
           <Button 
-            onClick={handleStart} 
+            onClick={handleStart}
             className="w-full h-14 text-lg font-display italic uppercase tracking-wider btn-neon group"
           >
             <Play className="mr-2 w-5 h-5 fill-current group-hover:scale-110 transition-transform" />
@@ -118,20 +119,20 @@ export function GarageView() {
           className="grid grid-cols-2 gap-3"
         >
           <Button 
-            onClick={handleLeaderboard}
+            onClick={() => setGameState('LEADERBOARD')}
             variant="outline" 
             className="h-12 border-white/10 bg-white/5 hover:bg-white/10 text-muted-foreground"
           >
             <Trophy className="mr-2 w-4 h-4" />
-            Leaderboard
+            Rankings
           </Button>
           <Button 
-            onClick={handleLeaderboard}
+            onClick={handleDaily}
             variant="outline" 
-            className="h-12 border-white/10 bg-white/5 hover:bg-white/10 text-muted-foreground"
+            className="h-12 border-neon-pink/20 bg-neon-pink/5 hover:bg-neon-pink/10 text-neon-pink"
           >
             <Calendar className="mr-2 w-4 h-4" />
-            Daily Challenge
+            Daily Run
           </Button>
         </motion.div>
       </footer>
