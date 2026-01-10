@@ -19,10 +19,12 @@ export function HomeView() {
   const isLoading = useUserStore(s => s.isLoading);
   const dailyConfig = useUserStore(s => s.dailyConfig);
   const fetchDailyConfig = useUserStore(s => s.fetchDailyConfig);
+  const clearViewedProfile = useUserStore(s => s.clearViewedProfile);
   const [startingRace, setStartingRace] = useState(false);
   useEffect(() => {
     fetchDailyConfig();
-  }, [fetchDailyConfig]);
+    clearViewedProfile(); // Ensure we are not viewing someone else when on home
+  }, [fetchDailyConfig, clearViewedProfile]);
   const handleStart = async () => {
     setStartingRace(true);
     setGameMode('QUICK');
@@ -85,34 +87,23 @@ export function HomeView() {
   const isTutorialComplete = user?.tutorialCompleted ?? false;
   return (
     <div className="h-full flex flex-col relative overflow-hidden bg-background">
-      {/* Neon City Background */}
-      <div className="absolute inset-0 bg-black">
-        {/* Cityscape Silhouette (CSS) */}
-        <div className="absolute bottom-0 left-0 right-0 h-1/3 bg-gradient-to-t from-black via-black/90 to-transparent z-10" />
-        <div className="absolute bottom-0 left-0 right-0 h-1/2 opacity-30" 
-             style={{
-               backgroundImage: 'linear-gradient(to right, #111 2px, transparent 2px), linear-gradient(to bottom, #111 2px, transparent 2px)',
-               backgroundSize: '40px 40px',
-               transform: 'perspective(500px) rotateX(60deg) translateY(100px)'
-             }} 
-        />
-        {/* Ambient Glow */}
-        <div className="absolute top-0 left-0 right-0 h-full bg-[radial-gradient(circle_at_50%_0%,_#00F0FF20,_transparent_70%)]" />
-      </div>
+      {/* Realistic Background */}
+      <div className="absolute inset-0 bg-asphalt-texture opacity-50" />
+      <div className="absolute inset-0 bg-gradient-to-b from-black/80 via-transparent to-black/80" />
       {/* Header */}
       <header className="flex justify-between items-center p-4 z-20 pt-safe">
         <div className="flex flex-col cursor-pointer" onClick={() => setGameState('PROFILE')}>
-          <h1 className="text-2xl font-display font-bold italic text-white tracking-wider drop-shadow-neon-blue">
+          <h1 className="text-2xl font-display font-bold italic text-white tracking-wider">
             VELOCITY
           </h1>
-          <div className="flex items-center gap-2 text-[10px] text-neon-blue font-mono hover:text-white transition-colors">
+          <div className="flex items-center gap-2 text-[10px] text-gray-400 font-mono hover:text-white transition-colors">
             {isLoading ? (
               <span className="animate-pulse">LOADING...</span>
             ) : (
               <>
                 <User className="w-3 h-3" />
                 <span>{user?.name || 'GUEST'}</span>
-                <span className="text-muted-foreground">•</span>
+                <span className="text-gray-600">•</span>
                 <span>{user?.currency || 0} CR</span>
               </>
             )}
@@ -123,7 +114,7 @@ export function HomeView() {
       {/* Main Content - CTAs */}
       <main className="flex-1 flex flex-col items-center justify-center relative z-20 px-6 gap-6 w-full max-w-md mx-auto">
         {/* Quick Race - Primary CTA */}
-        <motion.div 
+        <motion.div
           initial={{ scale: 0.9, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
           className="w-full"
@@ -131,15 +122,14 @@ export function HomeView() {
           <Button
             onClick={handleStart}
             disabled={startingRace}
-            className="w-full h-24 text-2xl font-display italic uppercase tracking-widest btn-neon group relative overflow-hidden shadow-[0_0_30px_rgba(0,240,255,0.3)]"
+            className="w-full h-24 text-2xl font-display italic uppercase tracking-widest btn-primary shadow-glow"
           >
-            <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent translate-x-[-100%] group-hover:animate-shimmer" />
             {startingRace ? (
-                <span className="animate-pulse">IGNITING...</span>
+                <span className="animate-pulse">PREPARING...</span>
             ) : (
                 <div className="flex flex-col items-center">
                     <span className="flex items-center gap-2"><Play className="w-6 h-6 fill-current" /> QUICK RACE</span>
-                    <span className="text-[10px] font-mono opacity-70 tracking-normal mt-1">VS PERSONAL BEST</span>
+                    <span className="text-[10px] font-mono opacity-70 tracking-normal mt-1 text-gray-600">VS PERSONAL BEST</span>
                 </div>
             )}
           </Button>
@@ -156,7 +146,7 @@ export function HomeView() {
                     onClick={handleDaily}
                     disabled={startingRace || !isTutorialComplete}
                     variant="outline"
-                    className={`w-full h-20 border-neon-pink/30 bg-neon-pink/5 hover:bg-neon-pink/10 text-neon-pink relative overflow-hidden flex flex-col items-center justify-center gap-1 ${!isTutorialComplete ? 'opacity-50' : ''}`}
+                    className={`w-full h-20 border-gray-600 bg-gray-800 hover:bg-gray-700 text-white relative overflow-hidden flex flex-col items-center justify-center gap-1 ${!isTutorialComplete ? 'opacity-50' : ''}`}
                 >
                     {!isTutorialComplete && (
                         <div className="absolute inset-0 bg-black/60 flex items-center justify-center z-20">
@@ -167,7 +157,7 @@ export function HomeView() {
                         <Calendar className="w-4 h-4" /> DAILY
                     </div>
                     {dailyConfig && (
-                        <span className="text-[9px] opacity-80 flex items-center gap-1 font-mono">
+                        <span className="text-[9px] opacity-80 flex items-center gap-1 font-mono text-gray-400">
                             {dailyConfig.weather === 'RAIN' ? <CloudRain className="w-3 h-3" /> : <Sun className="w-3 h-3" />}
                             {dailyConfig.gearWindowMod < 1.0 ? 'HARD' : 'NORMAL'}
                         </span>
@@ -183,12 +173,12 @@ export function HomeView() {
                 <Button
                     onClick={() => setGameState('LEADERBOARD')}
                     variant="outline"
-                    className="w-full h-20 border-white/20 bg-white/5 hover:bg-white/10 text-white flex flex-col items-center justify-center gap-1"
+                    className="w-full h-20 border-gray-600 bg-gray-800 hover:bg-gray-700 text-white flex flex-col items-center justify-center gap-1"
                 >
                     <div className="flex items-center gap-2 font-bold uppercase tracking-wider">
                         <Trophy className="w-4 h-4 text-yellow-500" /> RANKINGS
                     </div>
-                    <span className="text-[9px] text-muted-foreground font-mono">GLOBAL ELITE</span>
+                    <span className="text-[9px] text-gray-400 font-mono">GLOBAL ELITE</span>
                 </Button>
             </motion.div>
         </div>
@@ -201,7 +191,7 @@ export function HomeView() {
         >
             <Button
                 onClick={() => setGameState('HOUSE')}
-                className="w-full h-16 bg-gradient-to-r from-purple-900/50 to-blue-900/50 border border-white/10 hover:border-white/30 text-white font-display italic uppercase tracking-widest text-lg"
+                className="w-full h-16 bg-gradient-to-r from-gray-800 to-gray-900 border border-gray-600 hover:border-gray-400 text-white font-display italic uppercase tracking-widest text-lg shadow-lg"
             >
                 <HomeIcon className="mr-2 w-5 h-5" /> ENTER HOUSE
             </Button>
@@ -209,7 +199,7 @@ export function HomeView() {
       </main>
       {/* Footer */}
       <footer className="p-4 pb-safe text-center z-20">
-        <p className="text-[10px] text-muted-foreground font-mono">
+        <p className="text-[10px] text-gray-600 font-mono">
             Built with ❤️ by Aurelia | Your AI Co-founder
         </p>
       </footer>

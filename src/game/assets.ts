@@ -1,74 +1,91 @@
 // Centralized asset registry
-// Using stylized SVG data URIs for cars
-// Helper to create data URI
+// Realistic SVG assets for top-down/rear-view perspective
 const svgToDataUri = (svg: string) => `data:image/svg+xml;base64,${btoa(svg)}`;
-// 1. Street Spec (Muscle Car Shape)
-const SVG_STREET = `
+// 1. Muscle Car (Boxy, wide rear)
+const SVG_MUSCLE = `
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 200">
   <defs>
-    <linearGradient id="grad1" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" style="stop-color:#1a1a1a;stop-opacity:1" />
-      <stop offset="50%" style="stop-color:#333;stop-opacity:1" />
-      <stop offset="100%" style="stop-color:#1a1a1a;stop-opacity:1" />
+    <linearGradient id="bodyGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" style="stop-color:currentColor;stop-opacity:0.8" />
+      <stop offset="50%" style="stop-color:currentColor;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:currentColor;stop-opacity:0.8" />
     </linearGradient>
   </defs>
   <!-- Shadow -->
-  <ellipse cx="50" cy="170" rx="40" ry="10" fill="rgba(0,0,0,0.5)" />
+  <ellipse cx="50" cy="100" rx="45" ry="90" fill="rgba(0,0,0,0.4)" />
+  <!-- Tires -->
+  <rect x="5" y="30" width="15" height="30" rx="4" fill="#111" />
+  <rect x="80" y="30" width="15" height="30" rx="4" fill="#111" />
+  <rect x="2" y="140" width="20" height="40" rx="4" fill="#111" />
+  <rect x="78" y="140" width="20" height="40" rx="4" fill="#111" />
   <!-- Body -->
-  <path d="M20 40 L20 160 Q20 180 50 180 Q80 180 80 160 L80 40 Q80 20 50 20 Q20 20 20 40 Z" fill="url(#grad1)" stroke="#444" stroke-width="2" />
-  <!-- Hood Stripes -->
-  <rect x="40" y="25" width="20" height="60" fill="currentColor" opacity="0.8" />
-  <!-- Windshield -->
-  <path d="M25 50 L75 50 L70 80 L30 80 Z" fill="#111" />
-  <!-- Roof -->
-  <rect x="28" y="85" width="44" height="40" fill="#222" />
+  <path d="M20 20 L80 20 L85 60 L85 180 L15 180 L15 60 Z" fill="url(#bodyGrad)" stroke="#111" stroke-width="1" />
+  <!-- Roof/Cabin -->
+  <path d="M25 60 L75 60 L70 140 L30 140 Z" fill="#1a1a1a" stroke="#333" stroke-width="1" />
   <!-- Rear Window -->
-  <path d="M30 130 L70 130 L75 150 L25 150 Z" fill="#111" />
-  <!-- Headlights -->
-  <rect x="22" y="175" width="10" height="4" fill="#fff" />
-  <rect x="68" y="175" width="10" height="4" fill="#fff" />
+  <path d="M32 110 L68 110 L70 135 L30 135 Z" fill="#000" opacity="0.8" />
+  <!-- Hood Vents -->
+  <rect x="40" y="30" width="20" height="25" fill="#000" opacity="0.3" />
   <!-- Tail Lights -->
-  <rect x="22" y="25" width="15" height="4" fill="#f00" />
-  <rect x="63" y="25" width="15" height="4" fill="#f00" />
+  <rect x="18" y="180" width="20" height="6" fill="#cc0000" />
+  <rect x="62" y="180" width="20" height="6" fill="#cc0000" />
 </svg>
 `;
-// 2. Neon Runner (Futuristic/Tron)
-const SVG_NEON = `
+// 2. Sport Car (Sleek, curvy)
+const SVG_SPORT = `
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 200">
   <!-- Shadow -->
-  <ellipse cx="50" cy="170" rx="35" ry="8" fill="rgba(0,240,255,0.2)" />
+  <ellipse cx="50" cy="100" rx="40" ry="90" fill="rgba(0,0,0,0.4)" />
+  <!-- Tires -->
+  <rect x="8" y="35" width="12" height="25" rx="3" fill="#111" />
+  <rect x="80" y="35" width="12" height="25" rx="3" fill="#111" />
+  <rect x="5" y="145" width="16" height="35" rx="3" fill="#111" />
+  <rect x="79" y="145" width="16" height="35" rx="3" fill="#111" />
   <!-- Body -->
-  <path d="M30 20 L70 20 L85 60 L85 160 L70 190 L30 190 L15 160 L15 60 Z" fill="#0a0a0a" stroke="currentColor" stroke-width="2" />
-  <!-- Glow Lines -->
-  <path d="M30 20 L30 190 M70 20 L70 190" stroke="currentColor" stroke-width="1" opacity="0.5" />
-  <path d="M15 60 L85 60 M15 160 L85 160" stroke="currentColor" stroke-width="1" opacity="0.5" />
-  <!-- Cockpit -->
-  <path d="M40 80 L60 80 L65 120 L35 120 Z" fill="currentColor" opacity="0.3" />
-  <!-- Engine Glow -->
-  <circle cx="50" cy="150" r="10" fill="currentColor" opacity="0.8" filter="blur(2px)" />
+  <path d="M25 15 Q50 5 75 15 L85 50 L88 185 L12 185 L15 50 Z" fill="currentColor" stroke="#111" stroke-width="1" />
+  <!-- Cabin -->
+  <path d="M30 60 L70 60 L72 130 L28 130 Z" fill="#111" />
+  <!-- Windshield -->
+  <path d="M30 60 L70 60 L68 80 L32 80 Z" fill="#222" />
+  <!-- Rear Window -->
+  <path d="M30 110 L70 110 L72 130 L28 130 Z" fill="#000" opacity="0.9" />
+  <!-- Spoiler -->
+  <rect x="15" y="175" width="70" height="8" fill="#111" />
+  <!-- Tail Lights -->
+  <rect x="20" y="185" width="60" height="4" fill="#cc0000" />
 </svg>
 `;
-// 3. Cyber Beast (Aggressive/Angular)
-const SVG_CYBER = `
+// 3. Super Car (Aggressive, wide)
+const SVG_SUPER = `
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 200">
   <!-- Shadow -->
-  <ellipse cx="50" cy="170" rx="45" ry="10" fill="rgba(0,0,0,0.6)" />
-  <!-- Rear Spoiler -->
-  <rect x="10" y="10" width="80" height="15" fill="#222" stroke="currentColor" stroke-width="2" />
-  <!-- Body Main -->
-  <path d="M20 30 L80 30 L90 60 L90 170 L80 190 L20 190 L10 170 L10 60 Z" fill="#1a1a2e" />
-  <!-- Armor Plating -->
-  <path d="M20 30 L50 100 L80 30" fill="none" stroke="currentColor" stroke-width="2" />
-  <path d="M10 170 L50 120 L90 170" fill="none" stroke="currentColor" stroke-width="2" />
-  <!-- Windshield -->
-  <path d="M30 70 L70 70 L65 100 L35 100 Z" fill="#000" />
-  <!-- Accents -->
-  <rect x="45" y="180" width="10" height="10" fill="currentColor" />
+  <ellipse cx="50" cy="100" rx="48" ry="95" fill="rgba(0,0,0,0.4)" />
+  <!-- Tires -->
+  <rect x="2" y="30" width="18" height="30" rx="2" fill="#111" />
+  <rect x="80" y="30" width="18" height="30" rx="2" fill="#111" />
+  <rect x="0" y="140" width="22" height="40" rx="2" fill="#111" />
+  <rect x="78" y="140" width="22" height="40" rx="2" fill="#111" />
+  <!-- Body -->
+  <path d="M20 10 L80 10 L95 50 L95 190 L5 190 L5 50 Z" fill="currentColor" stroke="#111" stroke-width="1" />
+  <!-- Cabin -->
+  <path d="M35 50 L65 50 L70 120 L30 120 Z" fill="#111" />
+  <!-- Engine Cover -->
+  <rect x="35" y="130" width="30" height="40" fill="#222" />
+  <line x1="35" y1="140" x2="65" y2="140" stroke="#444" stroke-width="2" />
+  <line x1="35" y1="150" x2="65" y2="150" stroke="#444" stroke-width="2" />
+  <line x1="35" y1="160" x2="65" y2="160" stroke="#444" stroke-width="2" />
+  <!-- Wing -->
+  <path d="M5 180 L95 180 L95 195 L5 195 Z" fill="#111" />
+  <!-- Tail Lights -->
+  <circle cx="25" cy="190" r="4" fill="#ff0000" />
+  <circle cx="35" cy="190" r="4" fill="#ff0000" />
+  <circle cx="65" cy="190" r="4" fill="#ff0000" />
+  <circle cx="75" cy="190" r="4" fill="#ff0000" />
 </svg>
 `;
 export const ASSETS = {
   // Visuals
-  CAR_PLAYER: svgToDataUri(SVG_STREET), // Fallback
+  CAR_PLAYER: svgToDataUri(SVG_MUSCLE), // Fallback
   // Audio
   SFX_START: 'https://assets.mixkit.co/active_storage/sfx/2568/2568-preview.mp3',
   SFX_GO: 'https://assets.mixkit.co/active_storage/sfx/2570/2570-preview.mp3',
@@ -86,24 +103,24 @@ export interface CarStyle {
 }
 export const CAR_STYLES: Record<string, CarStyle> = {
   default: {
-    name: 'Street Spec',
-    color: '#333333',
-    accent: '#FF003C',
-    description: 'Standard issue street racer.',
-    svg: svgToDataUri(SVG_STREET.replace('currentColor', '#FF003C'))
+    name: 'Classic Muscle',
+    color: '#3b82f6', // Blue
+    accent: '#1d4ed8',
+    description: 'American steel. High torque.',
+    svg: svgToDataUri(SVG_MUSCLE.replace(/currentColor/g, '#3b82f6'))
   },
   neon_runner: {
-    name: 'Neon Runner',
-    color: '#0a0a0a',
-    accent: '#00F0FF',
-    description: 'High visibility for night runs.',
-    svg: svgToDataUri(SVG_NEON.replace(/currentColor/g, '#00F0FF'))
+    name: 'Track Sport',
+    color: '#ef4444', // Red
+    accent: '#b91c1c',
+    description: 'Precision engineering.',
+    svg: svgToDataUri(SVG_SPORT.replace(/currentColor/g, '#ef4444'))
   },
   cyber_beast: {
-    name: 'Cyber Beast',
-    color: '#2D0036',
-    accent: '#FFD700',
-    description: 'Royal purple with gold trim.',
-    svg: svgToDataUri(SVG_CYBER.replace(/currentColor/g, '#FFD700'))
+    name: 'Super GT',
+    color: '#eab308', // Yellow
+    accent: '#a16207',
+    description: 'Mid-engine exotic.',
+    svg: svgToDataUri(SVG_SUPER.replace(/currentColor/g, '#eab308'))
   },
 };

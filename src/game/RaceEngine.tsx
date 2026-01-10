@@ -115,7 +115,7 @@ export function RaceEngine() {
     const physics = physicsRef.current;
     // Weather State
     const rainDrops: { x: number, y: number, speed: number, len: number }[] = [];
-    if (weather === 'RAIN' || weather === 'NEON_STORM') {
+    if (weather === 'RAIN') {
         for (let i = 0; i < 100; i++) {
             rainDrops.push({
                 x: Math.random() * canvas.width,
@@ -133,7 +133,6 @@ export function RaceEngine() {
       // 2. Update Audio
       if (physics.state.blownEngine) {
         audioManager.stopEngine();
-        // We could play a breakdown sound here if we had one
       } else {
         audioManager.updateEngine(physics.state.rpm);
       }
@@ -177,67 +176,59 @@ export function RaceEngine() {
       }
       // 5. Render
       // Clear
-      ctx.fillStyle = '#0A0A0A';
+      ctx.fillStyle = '#1a1a1a'; // Asphalt
       ctx.fillRect(0, 0, canvas.width, canvas.height);
-      // Neon Storm Flash
-      if (weather === 'NEON_STORM' && Math.random() < 0.01) {
-          ctx.fillStyle = 'rgba(255, 255, 255, 0.1)';
-          ctx.fillRect(0, 0, canvas.width, canvas.height);
-      }
       // Draw Track
       const centerX = canvas.width / 2;
       const horizonY = canvas.height * 0.2;
       const scrollOffset = (physics.state.distance * 100) % 200;
       // Lane Configuration
       const LANE_OFFSET = 60; // Distance from center for each lane
-      // Grid Floor
-      ctx.strokeStyle = '#333';
-      ctx.lineWidth = 2;
-      for (let i = 0; i < 10; i++) {
-          const y = canvas.height - ((i * 100 + scrollOffset) % canvas.height);
-          if (y < horizonY) continue;
-          const scale = (y - horizonY) / (canvas.height - horizonY);
-          const width = canvas.width * scale * 2;
-          ctx.beginPath();
-          ctx.moveTo(centerX - width/2, y);
-          ctx.lineTo(centerX + width/2, y);
-          ctx.stroke();
-      }
-      // Track Borders (Left/Right)
-      ctx.strokeStyle = '#00F0FF';
-      ctx.lineWidth = 2;
-      ctx.shadowBlur = 10;
-      ctx.shadowColor = '#00F0FF';
+      // Grass/Dirt on sides
+      ctx.fillStyle = '#2d3748'; // Dark dirt/grass
+      ctx.fillRect(0, horizonY, canvas.width, canvas.height - horizonY);
+      // Track Surface
+      ctx.fillStyle = '#1a1a1a'; // Asphalt
       ctx.beginPath();
-      ctx.moveTo(centerX - 120, horizonY); // Left border
-      ctx.lineTo(0, canvas.height);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(centerX + 120, horizonY); // Right border
-      ctx.lineTo(canvas.width, canvas.height);
-      ctx.stroke();
-      // Center Divider (Dashed)
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
-      ctx.setLineDash([20, 20]);
+      ctx.moveTo(centerX - 200, canvas.height);
+      ctx.lineTo(centerX - 50, horizonY);
+      ctx.lineTo(centerX + 50, horizonY);
+      ctx.lineTo(centerX + 200, canvas.height);
+      ctx.fill();
+      // Lane Markings
+      // Center Divider (White Dashed)
+      ctx.strokeStyle = '#e5e5e5';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([30, 30]);
       ctx.lineDashOffset = -scrollOffset;
       ctx.beginPath();
       ctx.moveTo(centerX, horizonY);
       ctx.lineTo(centerX, canvas.height);
       ctx.stroke();
       ctx.setLineDash([]);
-      ctx.shadowBlur = 0;
-      // Side Pillars (Speed Sensation)
-      const pillarOffset = (physics.state.distance * 50) % 500;
-      ctx.fillStyle = '#222';
+      // Edge Lines (Yellow Solid)
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(centerX - 50, horizonY); // Left edge
+      ctx.lineTo(centerX - 200, canvas.height);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(centerX + 50, horizonY); // Right edge
+      ctx.lineTo(centerX + 200, canvas.height);
+      ctx.stroke();
+      // Concrete Barriers
+      const barrierOffset = (physics.state.distance * 50) % 500;
+      ctx.fillStyle = '#4a4a4a'; // Concrete
       for (let i = 0; i < 5; i++) {
-          const z = (i * 100 + pillarOffset);
+          const z = (i * 100 + barrierOffset);
           const scale = 100 / (z + 10);
           if (scale > 2 || scale < 0.1) continue;
           const py = horizonY + (canvas.height - horizonY) * scale;
-          const pxLeft = centerX - (400 * scale);
-          const pxRight = centerX + (400 * scale);
-          const pw = 20 * scale;
-          const ph = 100 * scale;
+          const pxLeft = centerX - (220 * scale);
+          const pxRight = centerX + (220 * scale);
+          const pw = 40 * scale;
+          const ph = 30 * scale;
           ctx.fillRect(pxLeft, py - ph, pw, ph);
           ctx.fillRect(pxRight, py - ph, pw, ph);
       }
@@ -248,7 +239,7 @@ export function RaceEngine() {
           const scale = 10 / (z + 10);
           if (scale > 0 && scale < 5) {
               const py = horizonY + (canvas.height - horizonY) * scale;
-              const width = canvas.width * scale * 3; // Wider for 2 lanes
+              const width = canvas.width * scale * 3; 
               const height = 40 * scale;
               // Draw Checkerboard
               const checkSize = width / 12;
@@ -273,18 +264,18 @@ export function RaceEngine() {
               ctx.fillRect(centerX - width/2 - 10*scale, py - poleH, 10*scale, poleH);
               ctx.fillRect(centerX + width/2, py - poleH, 10*scale, poleH);
               // Banner
-              ctx.fillStyle = '#00F0FF';
+              ctx.fillStyle = '#111';
               ctx.fillRect(centerX - width/2, py - poleH, width, 30*scale);
-              ctx.fillStyle = '#000';
+              ctx.fillStyle = '#fff';
               ctx.font = `bold ${20*scale}px monospace`;
               ctx.textAlign = 'center';
               ctx.fillText("FINISH", centerX, py - poleH + 22*scale);
           }
       }
       // Car Constants
-      const carY = canvas.height - 150;
-      const carW = 80;
-      const carH = 120;
+      const carY = canvas.height - 180;
+      const carW = 70;
+      const carH = 140;
       // --- GHOST RENDERING (Right Lane) ---
       if (ghostTelemetry && ghostTelemetry.length > 0 && launchEnabled) {
         const raceTime = now - physics.state.startTime;
@@ -319,12 +310,12 @@ export function RaceEngine() {
             // Lane Offset for Ghost (Right Lane)
             const ghostX = centerX + (LANE_OFFSET * scale);
             ctx.save();
-            ctx.globalAlpha = 0.5; // Semi-transparent
-            drawCar(ctx, ghostX, ghostY, ghostWidth, ghostHeight, { ...carStyle, color: '#00F0FF', accent: '#FFFFFF' }, 0, 0);
+            ctx.globalAlpha = 0.4; // Semi-transparent
+            drawCar(ctx, ghostX, ghostY, ghostWidth, ghostHeight, { ...carStyle, color: '#ffffff', accent: '#cccccc' }, 0, 0);
             // Ghost Name Tag
             if (opponentName && scale > 0.3) {
                 ctx.globalAlpha = 0.8;
-                ctx.fillStyle = '#00F0FF';
+                ctx.fillStyle = '#fff';
                 ctx.font = `bold ${Math.max(10, 14 * scale)}px monospace`;
                 ctx.textAlign = 'center';
                 ctx.fillText(opponentName, ghostX, ghostY - 10 * scale);
@@ -333,26 +324,24 @@ export function RaceEngine() {
         }
       }
       // --- PLAYER CAR (Left Lane) ---
-      const shake = (physics.state.rpm / PHYSICS_CONSTANTS.MAX_RPM) * 3;
+      // Subtle vibration at high speed
+      const shake = (physics.state.rpm / PHYSICS_CONSTANTS.MAX_RPM) * 1.5;
       const shakeX = (Math.random() - 0.5) * shake;
       const shakeY = (Math.random() - 0.5) * shake;
       // Player is always in Left Lane
       const playerX = centerX - LANE_OFFSET;
       drawCar(ctx, playerX, carY, carW, carH, carStyle, shakeX, shakeY);
-      // Exhaust
+      // Exhaust Smoke (Realistic)
       if (physics.state.throttle && !physics.state.blownEngine) {
-          ctx.fillStyle = '#FFA500';
-          ctx.shadowBlur = 20;
-          ctx.shadowColor = '#FFA500';
+          ctx.fillStyle = 'rgba(200, 200, 200, 0.3)';
           ctx.beginPath();
-          ctx.arc(playerX - 20 + shakeX, carY + carH + shakeY, 5 + Math.random() * 8, 0, Math.PI * 2);
-          ctx.arc(playerX + 20 + shakeX, carY + carH + shakeY, 5 + Math.random() * 8, 0, Math.PI * 2);
+          ctx.arc(playerX - 20 + shakeX, carY + carH + shakeY, 5 + Math.random() * 5, 0, Math.PI * 2);
+          ctx.arc(playerX + 20 + shakeX, carY + carH + shakeY, 5 + Math.random() * 5, 0, Math.PI * 2);
           ctx.fill();
-          ctx.shadowBlur = 0;
       }
       // Blown Engine Smoke
       if (physics.state.blownEngine) {
-          ctx.fillStyle = 'rgba(100, 100, 100, 0.5)';
+          ctx.fillStyle = 'rgba(50, 50, 50, 0.6)';
           for(let i=0; i<5; i++) {
               ctx.beginPath();
               ctx.arc(
@@ -364,12 +353,12 @@ export function RaceEngine() {
               ctx.fill();
           }
       }
-      // --- SPEED LINES ---
+      // --- SPEED LINES (Subtle) ---
       if (physics.state.speed > 28) { // > ~100 km/h
-          const speedFactor = (physics.state.speed - 28) / 50; // 0 to 1+
-          const lineCount = Math.floor(speedFactor * 20);
-          ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
-          ctx.lineWidth = 2;
+          const speedFactor = (physics.state.speed - 28) / 50; 
+          const lineCount = Math.floor(speedFactor * 10);
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
+          ctx.lineWidth = 1;
           for(let i=0; i<lineCount; i++) {
               const angle = Math.random() * Math.PI * 2;
               const length = 50 + Math.random() * 100 * speedFactor;
@@ -385,8 +374,8 @@ export function RaceEngine() {
           }
       }
       // --- WEATHER RENDERING ---
-      if (weather === 'RAIN' || weather === 'NEON_STORM') {
-          ctx.strokeStyle = weather === 'NEON_STORM' ? '#00F0FF' : 'rgba(200, 200, 255, 0.5)';
+      if (weather === 'RAIN') {
+          ctx.strokeStyle = 'rgba(200, 200, 255, 0.3)';
           ctx.lineWidth = 1;
           ctx.beginPath();
           for (const drop of rainDrops) {
@@ -431,14 +420,14 @@ export function RaceEngine() {
             transition={{ duration: 0.5 }}
             className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none z-50"
           >
-            <span className="text-9xl font-display font-bold italic text-white drop-shadow-[0_0_30px_rgba(255,255,255,0.8)]">
+            <span className="text-9xl font-display font-bold italic text-white drop-shadow-lg">
               {countdown}
             </span>
             {opponentName && (
                 <motion.span
                     initial={{ opacity: 0, y: 20 }}
                     animate={{ opacity: 1, y: 0 }}
-                    className="text-2xl font-display italic text-neon-blue mt-4 drop-shadow-lg"
+                    className="text-2xl font-display italic text-white mt-4 drop-shadow-md"
                 >
                     VS {opponentName}
                 </motion.span>
@@ -449,7 +438,7 @@ export function RaceEngine() {
     </div>
   );
 }
-// Helper to draw detailed car
+// Helper to draw car using SVG path data
 function drawCar(
     ctx: CanvasRenderingContext2D,
     x: number,
@@ -464,49 +453,51 @@ function drawCar(
     const cy = y + shakeY;
     const hw = w/2;
     // Shadow
-    ctx.fillStyle = 'rgba(0,0,0,0.6)';
+    ctx.fillStyle = 'rgba(0,0,0,0.4)';
     ctx.beginPath();
     ctx.ellipse(cx, cy + h - 5, w/1.4, 8, 0, 0, Math.PI * 2);
     ctx.fill();
+    // Draw Image from Data URI
+    // Note: In a real game loop, we'd cache these images. 
+    // For this MVP, we'll draw simplified shapes if image loading is complex, 
+    // but let's try to draw the SVG shape manually for performance/simplicity 
+    // matching the "Realistic" requirement without loading external images every frame.
     // Body Base
     ctx.fillStyle = style.color;
     ctx.beginPath();
-    // Rounded chassis shape
-    ctx.moveTo(cx - hw + 10, cy);
-    ctx.lineTo(cx + hw - 10, cy);
-    ctx.quadraticCurveTo(cx + hw, cy, cx + hw, cy + 20);
-    ctx.lineTo(cx + hw, cy + h - 10);
-    ctx.quadraticCurveTo(cx + hw, cy + h, cx + hw - 10, cy + h);
-    ctx.lineTo(cx - hw + 10, cy + h);
-    ctx.quadraticCurveTo(cx - hw, cy + h, cx - hw, cy + h - 10);
-    ctx.lineTo(cx - hw, cy + 20);
-    ctx.quadraticCurveTo(cx - hw, cy, cx - hw + 10, cy);
+    // Realistic car shape (Top-Rear view)
+    ctx.moveTo(cx - hw + 5, cy);
+    ctx.lineTo(cx + hw - 5, cy);
+    ctx.lineTo(cx + hw, cy + h * 0.3);
+    ctx.lineTo(cx + hw, cy + h - 5);
+    ctx.lineTo(cx - hw, cy + h - 5);
+    ctx.lineTo(cx - hw, cy + h * 0.3);
+    ctx.closePath();
     ctx.fill();
-    // Accent Stripes
-    ctx.fillStyle = style.accent;
-    ctx.fillRect(cx - 10, cy, 20, h);
-    // Windshield (Rear view)
+    // Roof/Cabin
     ctx.fillStyle = '#111';
     ctx.beginPath();
-    ctx.moveTo(cx - hw + 15, cy + 10);
-    ctx.lineTo(cx + hw - 15, cy + 10);
-    ctx.lineTo(cx + hw - 10, cy + 40);
-    ctx.lineTo(cx - hw + 10, cy + 40);
+    ctx.moveTo(cx - hw + 10, cy + h * 0.3);
+    ctx.lineTo(cx + hw - 10, cy + h * 0.3);
+    ctx.lineTo(cx + hw - 12, cy + h * 0.7);
+    ctx.lineTo(cx - hw + 12, cy + h * 0.7);
+    ctx.closePath();
     ctx.fill();
+    // Rear Window
+    ctx.fillStyle = '#000';
+    ctx.globalAlpha = 0.8;
+    ctx.beginPath();
+    ctx.moveTo(cx - hw + 12, cy + h * 0.5);
+    ctx.lineTo(cx + hw - 12, cy + h * 0.5);
+    ctx.lineTo(cx + hw - 14, cy + h * 0.7);
+    ctx.lineTo(cx - hw + 14, cy + h * 0.7);
+    ctx.closePath();
+    ctx.fill();
+    ctx.globalAlpha = 1.0;
     // Tail Lights
-    ctx.fillStyle = '#FF0000';
-    ctx.shadowColor = '#FF0000';
-    ctx.shadowBlur = 15;
-    ctx.fillRect(cx - hw + 5, cy + 15, 10, 20);
-    ctx.fillRect(cx + hw - 15, cy + 15, 10, 20);
-    ctx.shadowBlur = 0;
-    // Glow underbody
-    ctx.shadowColor = style.accent;
-    ctx.shadowBlur = 20;
-    ctx.strokeStyle = style.accent;
-    ctx.lineWidth = 2;
-    ctx.strokeRect(cx - hw, cy + h - 5, w, 2);
-    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#cc0000';
+    ctx.fillRect(cx - hw + 5, cy + h - 10, 15, 5);
+    ctx.fillRect(cx + hw - 20, cy + h - 10, 15, 5);
 }
 function calculateGrade(timeMs: number): 'S' | 'A' | 'B' | 'C' {
   const seconds = timeMs / 1000;

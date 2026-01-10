@@ -6,7 +6,8 @@ import { HomeView } from '@/components/game/HomeView';
 import { GarageView } from '@/components/game/GarageView';
 import { ResultsView } from '@/components/game/ResultsView';
 import { LeaderboardView } from '@/components/game/LeaderboardView';
-import { HouseView } from '@/components/game/HouseView';
+import { HouseExteriorView } from '@/components/game/HouseExteriorView';
+import { HouseInteriorView } from '@/components/game/HouseInteriorView';
 import { ProfileView } from '@/components/game/ProfileView';
 import { SplashView } from '@/components/game/SplashView';
 import { AppLayout } from '@/components/layout/AppLayout';
@@ -39,13 +40,24 @@ export function HomePage() {
         )}
         {gameState === 'HOUSE' && (
           <motion.div
-            key="house"
+            key="house-exterior"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             className="h-full"
           >
-            <HouseView />
+            <HouseExteriorView />
+          </motion.div>
+        )}
+        {gameState === 'HOUSE_INTERIOR' && (
+          <motion.div
+            key="house-interior"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="h-full"
+          >
+            <HouseInteriorView />
           </motion.div>
         )}
         {gameState === 'GARAGE' && (

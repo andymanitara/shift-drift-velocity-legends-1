@@ -10,44 +10,45 @@ import { CAR_STYLES } from '@/game/assets';
 export function GarageView() {
   const setGameState = useGameStore(s => s.setGameState);
   const user = useUserStore(s => s.user);
+  const viewedProfile = useUserStore(s => s.viewedProfile);
   const equipCar = useUserStore(s => s.equipCar);
   const isLoading = useUserStore(s => s.isLoading);
+  const targetUser = viewedProfile || user;
+  const isVisitor = !!viewedProfile;
   const [selectedCarId, setSelectedCarId] = useState<string>('default');
   useEffect(() => {
-    if (user?.equippedCarId) {
-      setSelectedCarId(user.equippedCarId);
+    if (targetUser?.equippedCarId) {
+      setSelectedCarId(targetUser.equippedCarId);
     }
-  }, [user?.equippedCarId]);
+  }, [targetUser?.equippedCarId]);
   const handleEquip = async (carId: string) => {
+    if (isVisitor) return;
     const unlocked = user?.unlockedCars || ['default'];
     if (!unlocked.includes(carId)) return;
     await equipCar(carId);
   };
   const currentStyle = CAR_STYLES[selectedCarId] || CAR_STYLES['default'];
-  const isUnlocked = user?.unlockedCars?.includes(selectedCarId) ?? false;
-  const isEquipped = user?.equippedCarId === selectedCarId;
+  const isUnlocked = targetUser?.unlockedCars?.includes(selectedCarId) ?? false;
+  const isEquipped = targetUser?.equippedCarId === selectedCarId;
   return (
     <div className="h-full flex flex-col relative overflow-hidden bg-neutral-900">
-      {/* Rendered Garage Interior Background */}
+      {/* Realistic Garage Interior */}
       <div className="absolute inset-0 z-0">
         {/* Concrete Floor */}
-        <div className="absolute bottom-0 w-full h-1/2 bg-[#1a1a1a] bg-[url('https://www.transparenttextures.com/patterns/concrete-wall.png')] opacity-80" />
+        <div className="absolute bottom-0 w-full h-1/2 bg-concrete-texture" />
         {/* Wall */}
-        <div className="absolute top-0 w-full h-1/2 bg-[#111] shadow-[inset_0_-50px_100px_rgba(0,0,0,0.8)]" />
-        {/* Neon Strips on Wall */}
-        <div className="absolute top-1/4 left-0 right-0 h-1 bg-neon-blue/50 blur-sm" />
-        <div className="absolute top-1/4 left-0 right-0 h-0.5 bg-white/80" />
-        {/* Spotlight */}
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-lg h-full bg-gradient-to-b from-white/10 via-transparent to-transparent pointer-events-none blur-xl" />
+        <div className="absolute top-0 w-full h-1/2 bg-neutral-800 shadow-[inset_0_-20px_50px_rgba(0,0,0,0.5)]" />
+        {/* Overhead Light Strip */}
+        <div className="absolute top-10 left-1/4 right-1/4 h-2 bg-white blur-md opacity-80" />
       </div>
       {/* Header */}
       <header className="p-4 z-10 flex items-center gap-4 pt-safe">
-        <Button variant="ghost" size="icon" onClick={() => setGameState('HOUSE')} className="text-white/70 hover:text-white hover:bg-white/10">
+        <Button variant="ghost" size="icon" onClick={() => setGameState('HOUSE')} className="text-white hover:bg-white/10">
           <ArrowLeft className="w-6 h-6" />
         </Button>
         <div>
-          <h1 className="text-xl font-display font-bold italic text-white tracking-wider">GARAGE</h1>
-          <span className="text-xs text-muted-foreground font-mono">MANAGE FLEET</span>
+          <h1 className="text-xl font-display font-bold text-white tracking-wider">GARAGE</h1>
+          <span className="text-xs text-gray-400 font-mono">FLEET MANAGEMENT</span>
         </div>
       </header>
       {/* Main Content */}
@@ -65,16 +66,13 @@ export function GarageView() {
                 >
                     {/* Car Render */}
                     <div className="relative w-64 h-64 flex items-center justify-center">
-                        {/* Underglow */}
-                        <div 
-                            className="absolute bottom-10 w-48 h-12 rounded-[100%] blur-xl opacity-60 transition-colors duration-500"
-                            style={{ backgroundColor: currentStyle.accent }}
-                        />
+                        {/* Shadow */}
+                        <div className="absolute bottom-10 w-48 h-4 bg-black/60 blur-md rounded-[100%]" />
                         {/* SVG Asset */}
                         <img 
                             src={currentStyle.svg} 
                             alt={currentStyle.name}
-                            className={`w-full h-full object-contain drop-shadow-2xl transition-all duration-500 ${!isUnlocked ? 'brightness-0 opacity-50' : ''}`}
+                            className={`w-full h-full object-contain drop-shadow-xl transition-all duration-500 ${!isUnlocked ? 'brightness-0 opacity-50' : ''}`}
                         />
                         {!isUnlocked && (
                             <div className="absolute inset-0 flex items-center justify-center">
@@ -84,11 +82,11 @@ export function GarageView() {
                     </div>
                     {/* Car Info */}
                     <div className="text-center mt-4 space-y-1">
-                        <h2 className="text-3xl font-display font-bold italic text-white uppercase tracking-wider drop-shadow-lg">
+                        <h2 className="text-3xl font-display font-bold text-white uppercase tracking-wider drop-shadow-md">
                             {currentStyle.name}
                         </h2>
-                        <p className="text-xs font-mono text-muted-foreground max-w-[200px] mx-auto">
-                            {isUnlocked ? currentStyle.description : 'LOCKED - Keep Racing to Unlock'}
+                        <p className="text-xs font-mono text-gray-400 max-w-[200px] mx-auto">
+                            {isUnlocked ? currentStyle.description : 'LOCKED'}
                         </p>
                     </div>
                     {/* Stats (Visual Only for MVP) */}
@@ -118,12 +116,12 @@ export function GarageView() {
             </AnimatePresence>
         </div>
         {/* Car Selector Strip */}
-        <div className="w-full bg-black/60 backdrop-blur-md border-t border-white/10 p-4 pb-8">
+        <div className="w-full bg-black/80 backdrop-blur-md border-t border-white/10 p-4 pb-8">
             <ScrollArea className="w-full whitespace-nowrap">
                 <div className="flex w-max space-x-4 px-2">
                     {Object.entries(CAR_STYLES).map(([id, style]) => {
-                        const unlocked = user?.unlockedCars?.includes(id) ?? false;
-                        const equipped = user?.equippedCarId === id;
+                        const unlocked = targetUser?.unlockedCars?.includes(id) ?? false;
+                        const equipped = targetUser?.equippedCarId === id;
                         const selected = selectedCarId === id;
                         return (
                             <button
@@ -131,14 +129,13 @@ export function GarageView() {
                                 onClick={() => setSelectedCarId(id)}
                                 className={`
                                     relative w-20 h-20 rounded-xl border-2 transition-all duration-200 flex items-center justify-center overflow-hidden group
-                                    ${selected ? 'border-neon-blue scale-105 shadow-[0_0_15px_rgba(0,240,255,0.3)]' : 'border-white/10 opacity-70 hover:opacity-100'}
-                                    ${!unlocked ? 'bg-white/5' : 'bg-black/40'}
+                                    ${selected ? 'border-white scale-105' : 'border-white/10 opacity-70 hover:opacity-100'}
+                                    ${!unlocked ? 'bg-white/5' : 'bg-white/10'}
                                 `}
                             >
-                                <div className="absolute inset-0 bg-gradient-to-br from-white/5 to-transparent" />
                                 <img 
                                     src={style.svg} 
-                                    className={`w-16 h-16 object-contain ${!unlocked ? 'brightness-0 opacity-30' : ''}`} 
+                                    className={`w-16 h-16 object-contain ${!unlocked ? 'brightness-0 opacity-30' : ''}`}
                                     alt={style.name}
                                 />
                                 {equipped && (
@@ -159,24 +156,30 @@ export function GarageView() {
             </ScrollArea>
             {/* Equip Action */}
             <div className="mt-6 px-4">
-                {isUnlocked ? (
-                    isEquipped ? (
-                        <Button disabled className="w-full h-12 bg-green-500/20 text-green-500 border border-green-500/50 font-bold tracking-wider">
-                            <Check className="mr-2 w-4 h-4" /> EQUIPPED
-                        </Button>
+                {isVisitor ? (
+                    <Button disabled className="w-full h-12 bg-white/5 text-gray-400 border border-white/10">
+                        READ ONLY MODE
+                    </Button>
+                ) : (
+                    isUnlocked ? (
+                        isEquipped ? (
+                            <Button disabled className="w-full h-12 bg-green-500/20 text-green-500 border border-green-500/50 font-bold tracking-wider">
+                                <Check className="mr-2 w-4 h-4" /> EQUIPPED
+                            </Button>
+                        ) : (
+                            <Button 
+                                onClick={() => handleEquip(selectedCarId)}
+                                disabled={isLoading}
+                                className="w-full h-12 bg-white text-black hover:bg-gray-200 font-bold tracking-wider"
+                            >
+                                EQUIP CAR
+                            </Button>
+                        )
                     ) : (
-                        <Button 
-                            onClick={() => handleEquip(selectedCarId)}
-                            disabled={isLoading}
-                            className="w-full h-12 btn-neon bg-neon-blue/10 text-neon-blue border-neon-blue hover:bg-neon-blue/20"
-                        >
-                            EQUIP CAR
+                        <Button disabled className="w-full h-12 bg-white/5 text-muted-foreground border border-white/10">
+                            <Lock className="mr-2 w-4 h-4" /> LOCKED
                         </Button>
                     )
-                ) : (
-                    <Button disabled className="w-full h-12 bg-white/5 text-muted-foreground border border-white/10">
-                        <Lock className="mr-2 w-4 h-4" /> LOCKED
-                    </Button>
                 )}
             </div>
         </div>

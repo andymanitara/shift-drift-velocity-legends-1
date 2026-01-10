@@ -32,9 +32,12 @@ export default {
   		colors: {
   			background: 'hsl(var(--background))',
   			foreground: 'hsl(var(--foreground))',
-            'neon-blue': '#00F0FF',
-            'neon-pink': '#FF003C',
-            'neon-black': '#0A0A0A',
+            asphalt: '#1a1a1a',
+            concrete: '#4a4a4a',
+            metal: '#9ca3af',
+            'lane-white': '#e5e5e5',
+            'lane-yellow': '#fbbf24',
+            'danger-red': '#ef4444',
   			muted: {
   				DEFAULT: 'hsl(var(--muted))',
   				foreground: 'hsl(var(--muted-foreground))'
@@ -92,13 +95,9 @@ export default {
   			sm: 'calc(var(--radius) - 4px)'
   		},
         boxShadow: {
-            'neon-blue': '0 0 10px #00F0FF, 0 0 20px #00F0FF',
-            'neon-pink': '0 0 10px #FF003C, 0 0 20px #FF003C',
             soft: '0 2px 15px -3px rgba(0, 0, 0, 0.07), 0 10px 20px -2px rgba(0, 0, 0, 0.04)',
-            glow: '0 0 20px -5px rgba(99, 102, 241, 0.4)',
-            'glow-lg': '0 0 40px -10px rgba(99, 102, 241, 0.3)',
-            primary: '0 0 20px -5px hsl(var(--primary) / 0.4)',
-            glass: '0 8px 32px 0 rgba(31, 38, 135, 0.37)'
+            glow: '0 0 20px -5px rgba(255, 255, 255, 0.1)',
+            glass: '0 8px 32px 0 rgba(0, 0, 0, 0.37)'
         },
         keyframes: {
             'fade-in': {
@@ -115,7 +114,7 @@ export default {
             },
             float: {
                 '0%, 100%': { transform: 'translateY(0px)' },
-                '50%': { transform: 'translateY(-10px)' }
+                '50%': { transform: 'translateY(-5px)' }
             },
             'accordion-down': {
                 from: { height: '0' },
@@ -130,7 +129,7 @@ export default {
             'fade-in': 'fade-in 0.6s ease-out',
             'slide-up': 'slide-up 0.4s ease-out',
             shimmer: 'shimmer 2s infinite',
-            float: 'float 3s ease-in-out infinite',
+            float: 'float 4s ease-in-out infinite',
             'accordion-down': 'accordion-down 0.2s ease-out',
             'accordion-up': 'accordion-up 0.2s ease-out'
         }
