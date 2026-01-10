@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { RotateCcw, Home, Share2, Award, Loader2, CheckCircle } from 'lucide-react';
+import { RotateCcw, Home, Share2, Award, Loader2, CheckCircle, Swords } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { useGameStore } from '@/store/gameStore';
@@ -13,6 +13,8 @@ export function ResultsView() {
   const resetToMenu = useGameStore(s => s.resetToMenu);
   const startCountdown = useGameStore(s => s.startCountdown);
   const gameMode = useGameStore(s => s.gameMode);
+  const ghostTelemetry = useGameStore(s => s.ghostTelemetry);
+  const opponentName = useGameStore(s => s.opponentName);
   const user = useUserStore(s => s.user);
   const submitRace = useUserStore(s => s.submitRace);
   const isSubmitting = useUserStore(s => s.isLoading);
@@ -79,6 +81,21 @@ export function ResultsView() {
   }));
   const isWin = lastRun.grade === 'S' || lastRun.grade === 'A';
   const isTutorial = gameMode === 'TUTORIAL';
+  // Comparison Logic
+  let comparison = null;
+  if (ghostTelemetry && ghostTelemetry.length > 0) {
+    const ghostTime = ghostTelemetry[ghostTelemetry.length - 1].t;
+    const delta = lastRun.timeMs - ghostTime;
+    const isBeat = delta < 0;
+    const deltaSec = (Math.abs(delta) / 1000).toFixed(3);
+    comparison = {
+      isBeat,
+      deltaSec,
+      label: isBeat ? 'WON' : 'LOST',
+      color: isBeat ? 'text-green-500' : 'text-red-500',
+      sign: isBeat ? '-' : '+'
+    };
+  }
   return (
     <div className="min-h-screen bg-background flex flex-col items-center justify-center p-6 relative overflow-hidden">
       {/* Background Effects */}
@@ -131,6 +148,23 @@ export function ResultsView() {
               </div>
             </div>
           </div>
+          {/* Comparison Block */}
+          {comparison && (
+            <motion.div 
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: 'auto' }}
+                className="bg-white/5 rounded-lg p-3 flex items-center justify-between border border-white/5"
+            >
+                <div className="flex items-center gap-2">
+                    <Swords className="w-4 h-4 text-muted-foreground" />
+                    <span className="text-xs text-muted-foreground uppercase">VS {opponentName || 'Opponent'}</span>
+                </div>
+                <div className={`font-mono font-bold ${comparison.color} flex items-center gap-2`}>
+                    <span className="text-xs bg-white/10 px-1.5 py-0.5 rounded">{comparison.label}</span>
+                    <span>{comparison.sign}{comparison.deltaSec}s</span>
+                </div>
+            </motion.div>
+          )}
           <div className="h-px bg-white/10" />
           <div className="flex justify-between items-center">
             <div className="flex items-center gap-2">
@@ -156,12 +190,12 @@ export function ResultsView() {
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={chartData}>
                 <YAxis domain={[0, 9000]} hide />
-                <Line 
-                  type="monotone" 
-                  dataKey="rpm" 
-                  stroke={isWin || isTutorial ? "#00F0FF" : "#FF003C"} 
-                  strokeWidth={2} 
-                  dot={false} 
+                <Line
+                  type="monotone"
+                  dataKey="rpm"
+                  stroke={isWin || isTutorial ? "#00F0FF" : "#FF003C"}
+                  strokeWidth={2}
+                  dot={false}
                 />
               </LineChart>
             </ResponsiveContainer>

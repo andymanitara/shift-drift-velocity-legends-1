@@ -35,10 +35,33 @@ export function GarageView() {
   const handleStart = async () => {
     setStartingRace(true);
     setGameMode('QUICK');
-    clearGhost(); // Quick race is solo by default now
+    // Unlock audio context immediately on user interaction
     await audioManager.resumeContext();
-    setStartingRace(false);
-    startCountdown();
+    try {
+      // Check for Personal Best Ghost
+      if (user?.bestGhostId) {
+        try {
+          const ghost = await api<GhostData>(`/api/ghost/${user.bestGhostId}`);
+          if (ghost && ghost.telemetry) {
+            setupGhostRace(ghost.telemetry, "Personal Best");
+            toast.info("Racing against your Personal Best!");
+          } else {
+            clearGhost();
+          }
+        } catch (e) {
+          console.warn("Failed to load PB ghost", e);
+          clearGhost();
+        }
+      } else {
+        clearGhost();
+      }
+    } catch (e) {
+      console.error("Error starting race", e);
+      clearGhost();
+    } finally {
+      setStartingRace(false);
+      startCountdown();
+    }
   };
   const handleDaily = async () => {
     if (!user?.tutorialCompleted) {
@@ -120,20 +143,20 @@ export function GarageView() {
           transition={{ duration: 0.4 }}
           className="relative w-full max-w-[300px] aspect-square flex items-center justify-center shrink-0"
         >
-          <div 
+          <div
             className="absolute inset-0 rounded-full blur-3xl animate-pulse opacity-20"
             style={{ backgroundColor: currentStyle.accent }}
           />
-          <div 
+          <div
             className="relative z-10 w-56 h-56 rounded-full flex items-center justify-center shadow-2xl backdrop-blur-sm border border-white/10"
-            style={{ 
+            style={{
                 backgroundColor: 'rgba(0,0,0,0.4)',
                 boxShadow: `0 0 30px ${currentStyle.accent}40`
             }}
           >
-             <span className="text-6xl filter drop-shadow-lg">🏎️</span>
+             <span className="text-6xl filter drop-shadow-lg">���️</span>
              {/* Dynamic Car Body Color Overlay (Simulated) */}
-             <div 
+             <div
                 className="absolute inset-0 rounded-full opacity-10 mix-blend-overlay"
                 style={{ backgroundColor: currentStyle.color }}
              />
@@ -161,7 +184,7 @@ export function GarageView() {
                                     ${!unlocked ? 'opacity-50' : ''}
                                 `}
                             >
-                                <div 
+                                <div
                                     className="w-10 h-10 rounded-full mb-1 border border-white/20"
                                     style={{ backgroundColor: style.color }}
                                 >
@@ -194,7 +217,7 @@ export function GarageView() {
                             <Check className="w-4 h-4" /> EQUIPPED
                         </div>
                     ) : (
-                        <Button 
+                        <Button
                             onClick={() => handleEquip(selectedCarId)}
                             size="sm"
                             className="w-full bg-white text-black hover:bg-gray-200 font-bold uppercase"

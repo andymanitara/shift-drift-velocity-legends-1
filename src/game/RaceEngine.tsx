@@ -407,11 +407,20 @@ export function RaceEngine() {
             animate={{ scale: 1.5, opacity: 1 }}
             exit={{ scale: 2, opacity: 0 }}
             transition={{ duration: 0.5 }}
-            className="absolute inset-0 flex items-center justify-center pointer-events-none z-50"
+            className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none z-50"
           >
             <span className="text-9xl font-display font-bold italic text-white drop-shadow-[0_0_30px_rgba(255,255,255,0.8)]">
               {countdown}
             </span>
+            {opponentName && (
+                <motion.span 
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    className="text-2xl font-display italic text-neon-blue mt-4 drop-shadow-lg"
+                >
+                    VS {opponentName}
+                </motion.span>
+            )}
           </motion.div>
         )}
       </AnimatePresence>
