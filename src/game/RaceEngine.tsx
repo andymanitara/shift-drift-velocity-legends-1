@@ -1,13 +1,50 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { PhysicsEngine, PHYSICS_CONSTANTS } from './Physics';
 import { InputController } from './InputController';
 import { HUD } from '@/components/ui/HUD';
 import { useGameStore } from '@/store/gameStore';
-import { ASSETS } from './assets';
+import { audioManager } from './AudioManager';
 export function RaceEngine() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const physicsRef = useRef(new PhysicsEngine());
+  const gameState = useGameStore(s => s.gameState);
+  const setGameState = useGameStore(s => s.setGameState);
   const finishRace = useGameStore(s => s.finishRace);
+  const [countdown, setCountdown] = useState<number | null>(null);
+  // Audio & Countdown Logic
+  useEffect(() => {
+    // Start engine sound on mount
+    audioManager.startEngine();
+    if (gameState === 'COUNTDOWN') {
+      // Reset physics for new run
+      physicsRef.current.reset();
+      physicsRef.current.state.gear = 0; // Neutral for revving
+      let count = 3;
+      setCountdown(count);
+      audioManager.playSfx('start');
+      const interval = setInterval(() => {
+        count--;
+        if (count > 0) {
+          setCountdown(count);
+          audioManager.playSfx('start');
+        } else {
+          // GO!
+          clearInterval(interval);
+          setCountdown(null);
+          audioManager.playSfx('go');
+          setGameState('RACING');
+          // Engage gear 1
+          physicsRef.current.state.gear = 1;
+          physicsRef.current.state.startTime = performance.now();
+        }
+      }, 1000);
+      return () => clearInterval(interval);
+    }
+    return () => {
+      audioManager.stopEngine();
+    };
+  }, [gameState, setGameState]);
   // Game Loop
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -17,33 +54,35 @@ export function RaceEngine() {
     let rafId: number;
     let lastTime = performance.now();
     const physics = physicsRef.current;
-    // Reset physics on mount
-    physics.reset();
     const render = (now: number) => {
       const dt = (now - lastTime) / 1000;
       lastTime = now;
       // 1. Update Physics
+      // If in countdown, we still update to allow RPM revving, but distance won't increase if gear is 0
       physics.update(dt);
-      // 2. Check End Condition
-      if (physics.state.finished) {
+      // 2. Update Audio
+      audioManager.updateEngine(physics.state.rpm);
+      // 3. Check End Condition (Only if RACING)
+      if (gameState === 'RACING' && physics.state.finished) {
+        audioManager.playSfx('finish');
         finishRace({
             timeMs: physics.state.finishTime,
             perfectShifts: physics.state.perfectShifts,
             maxSpeed: physics.state.speed,
-            grade: 'A' // Placeholder logic
+            grade: calculateGrade(physics.state.finishTime)
         });
         return; // Stop loop
       }
-      // 3. Render
+      // 4. Render
       // Clear
       ctx.fillStyle = '#0A0A0A';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       // Draw Track (Scrolling Lines)
-      // Perspective effect: Lines converge to center top
       const centerX = canvas.width / 2;
       const horizonY = canvas.height * 0.2;
       // Scrolling floor texture
       const scrollOffset = (physics.state.distance * 100) % 200;
+      // Grid Floor
       ctx.strokeStyle = '#333';
       ctx.lineWidth = 2;
       // Horizontal lines (moving down)
@@ -61,6 +100,8 @@ export function RaceEngine() {
       // Vertical lines (perspective)
       ctx.strokeStyle = '#00F0FF'; // Neon Blue
       ctx.lineWidth = 2;
+      ctx.shadowBlur = 10;
+      ctx.shadowColor = '#00F0FF';
       ctx.beginPath();
       ctx.moveTo(centerX - 20, horizonY);
       ctx.lineTo(0, canvas.height);
@@ -69,8 +110,8 @@ export function RaceEngine() {
       ctx.moveTo(centerX + 20, horizonY);
       ctx.lineTo(canvas.width, canvas.height);
       ctx.stroke();
+      ctx.shadowBlur = 0;
       // Draw Car (Player)
-      // Simple SVG or Rect for now
       const carY = canvas.height - 150;
       const carW = 80;
       const carH = 120;
@@ -83,18 +124,25 @@ export function RaceEngine() {
       ctx.fillStyle = '#111';
       ctx.strokeStyle = '#FF003C'; // Neon Pink
       ctx.lineWidth = 3;
+      ctx.shadowBlur = 15;
+      ctx.shadowColor = '#FF003C';
       ctx.fillRect(centerX - carW/2, carY, carW, carH);
       ctx.strokeRect(centerX - carW/2, carY, carW, carH);
+      ctx.shadowBlur = 0;
       // Engine Shake Effect
-      const shake = (physics.state.rpm / PHYSICS_CONSTANTS.MAX_RPM) * 2;
+      const shake = (physics.state.rpm / PHYSICS_CONSTANTS.MAX_RPM) * 3;
       const shakeX = (Math.random() - 0.5) * shake;
+      const shakeY = (Math.random() - 0.5) * shake;
       // Exhaust Flames
       if (physics.state.throttle) {
           ctx.fillStyle = '#FFA500';
+          ctx.shadowBlur = 20;
+          ctx.shadowColor = '#FFA500';
           ctx.beginPath();
-          ctx.arc(centerX - 20 + shakeX, carY + carH, 5 + Math.random() * 5, 0, Math.PI * 2);
-          ctx.arc(centerX + 20 + shakeX, carY + carH, 5 + Math.random() * 5, 0, Math.PI * 2);
+          ctx.arc(centerX - 20 + shakeX, carY + carH + shakeY, 5 + Math.random() * 8, 0, Math.PI * 2);
+          ctx.arc(centerX + 20 + shakeX, carY + carH + shakeY, 5 + Math.random() * 8, 0, Math.PI * 2);
           ctx.fill();
+          ctx.shadowBlur = 0;
       }
       rafId = requestAnimationFrame(render);
     };
@@ -110,12 +158,36 @@ export function RaceEngine() {
         cancelAnimationFrame(rafId);
         window.removeEventListener('resize', handleResize);
     };
-  }, [finishRace]);
+  }, [gameState, finishRace]);
   return (
     <div className="relative w-full h-full overflow-hidden bg-black">
       <canvas ref={canvasRef} className="block w-full h-full" />
       <HUD physics={physicsRef} />
       <InputController physics={physicsRef} />
+      {/* Countdown Overlay */}
+      <AnimatePresence>
+        {countdown !== null && (
+          <motion.div 
+            key={countdown}
+            initial={{ scale: 0.5, opacity: 0 }}
+            animate={{ scale: 1.5, opacity: 1 }}
+            exit={{ scale: 2, opacity: 0 }}
+            transition={{ duration: 0.5 }}
+            className="absolute inset-0 flex items-center justify-center pointer-events-none z-50"
+          >
+            <span className="text-9xl font-display font-bold italic text-white drop-shadow-[0_0_30px_rgba(255,255,255,0.8)]">
+              {countdown}
+            </span>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
+}
+function calculateGrade(timeMs: number): 'S' | 'A' | 'B' | 'C' {
+  const seconds = timeMs / 1000;
+  if (seconds < 10.0) return 'S';
+  if (seconds < 12.0) return 'A';
+  if (seconds < 15.0) return 'B';
+  return 'C';
 }
