@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowLeft, Trophy, Clock, User, PlayCircle, Loader2, Eye, Calendar } from 'lucide-react';
+import { ArrowLeft, Trophy, User, PlayCircle, Loader2, Ghost } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -9,11 +9,13 @@ import { useUserStore } from '@/store/userStore';
 import { api } from '@/lib/api-client';
 import type { GhostData } from '@shared/types';
 import { toast } from 'sonner';
+import { audioManager } from '@/game/AudioManager';
 export function LeaderboardView() {
   const resetToMenu = useGameStore(s => s.resetToMenu);
   const setupGhostRace = useGameStore(s => s.setupGhostRace);
   const startCountdown = useGameStore(s => s.startCountdown);
   const setGameState = useGameStore(s => s.setGameState);
+  const setGameMode = useGameStore(s => s.setGameMode);
   const leaderboard = useUserStore(s => s.leaderboard);
   const fetchLeaderboard = useUserStore(s => s.fetchLeaderboard);
   const fetchUserProfile = useUserStore(s => s.fetchUserProfile);
@@ -35,9 +37,11 @@ export function LeaderboardView() {
     if (!ghostId) return;
     setLoadingGhostId(ghostId);
     try {
+      await audioManager.resumeContext();
       const ghostData = await api<GhostData>(`/api/ghost/${ghostId}`);
       if (ghostData && ghostData.telemetry) {
         setupGhostRace(ghostData.telemetry, username);
+        setGameMode('QUICK'); // Ghost races are technically quick races with an opponent
         startCountdown();
       } else {
         toast.error("Ghost data corrupted or missing");
@@ -100,8 +104,8 @@ export function LeaderboardView() {
                     transition={{ delay: index * 0.03 }}
                     className={`
                       flex items-center justify-between p-3 rounded-lg border backdrop-blur-sm
-                      ${entry.userId === currentUser?.id
-                        ? 'bg-neon-blue/10 border-neon-blue/50 shadow-[0_0_10px_rgba(0,240,255,0.1)]'
+                      ${entry.userId === currentUser?.id 
+                        ? 'bg-neon-blue/10 border-neon-blue/50 shadow-[0_0_10px_rgba(0,240,255,0.1)]' 
                         : 'bg-white/5 border-white/10 hover:bg-white/10'}
                     `}
                   >
@@ -129,23 +133,23 @@ export function LeaderboardView() {
                           {(entry.timeMs / 1000).toFixed(3)}s
                         </div>
                       </div>
-                      <div className="flex gap-1">
-                        {entry.ghostId && entry.userId !== currentUser?.id && (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="h-8 w-8 p-0 border-neon-blue/30 text-neon-blue hover:bg-neon-blue/10"
-                            onClick={() => handleRaceGhost(entry.ghostId!, entry.username)}
-                            disabled={loadingGhostId === entry.ghostId}
-                          >
-                            {loadingGhostId === entry.ghostId ? (
-                              <Loader2 className="w-4 h-4 animate-spin" />
-                            ) : (
-                              <PlayCircle className="w-4 h-4" />
-                            )}
-                          </Button>
-                        )}
-                      </div>
+                      {/* Race Ghost Button */}
+                      {entry.ghostId && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-8 w-8 p-0 text-neon-blue hover:text-white hover:bg-neon-blue/20 rounded-full"
+                          onClick={() => handleRaceGhost(entry.ghostId!, entry.username)}
+                          disabled={loadingGhostId === entry.ghostId}
+                          title="Race Ghost"
+                        >
+                          {loadingGhostId === entry.ghostId ? (
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                          ) : (
+                            <Ghost className="w-4 h-4" />
+                          )}
+                        </Button>
+                      )}
                     </div>
                   </motion.div>
                 ))

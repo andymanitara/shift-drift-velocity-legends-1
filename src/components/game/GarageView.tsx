@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Play, Trophy, User, Calendar, Home, Lock, CloudRain, Sun, Check, Ghost, Zap } from 'lucide-react';
+import { Play, Trophy, User, Calendar, Home, Lock, CloudRain, Sun, Check } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { useGameStore } from '@/store/gameStore';
@@ -23,7 +23,6 @@ export function GarageView() {
   const fetchDailyConfig = useUserStore(s => s.fetchDailyConfig);
   const equipCar = useUserStore(s => s.equipCar);
   const [selectedCarId, setSelectedCarId] = useState<string>('default');
-  const [loadingGhost, setLoadingGhost] = useState(false);
   const [startingRace, setStartingRace] = useState(false);
   useEffect(() => {
     fetchDailyConfig();
@@ -36,23 +35,8 @@ export function GarageView() {
   const handleStart = async () => {
     setStartingRace(true);
     setGameMode('QUICK');
+    clearGhost(); // Quick race is solo by default now
     await audioManager.resumeContext();
-    // Attempt to load Personal Best Ghost
-    if (user?.bestGhostId) {
-        try {
-            const ghost = await api<GhostData>(`/api/ghost/${user.bestGhostId}`);
-            if (ghost && ghost.telemetry) {
-                setupGhostRace(ghost.telemetry, "PERSONAL BEST");
-            } else {
-                clearGhost();
-            }
-        } catch (e) {
-            console.error("Failed to load PB ghost", e);
-            clearGhost();
-        }
-    } else {
-        clearGhost();
-    }
     setStartingRace(false);
     startCountdown();
   };
@@ -61,38 +45,30 @@ export function GarageView() {
       toast.error("Complete the Tutorial first!");
       return;
     }
+    setStartingRace(true);
     setGameMode('DAILY');
-    clearGhost(); // No ghost in daily for now, or could fetch daily top ghost later
     await audioManager.resumeContext();
-    startCountdown();
-  };
-  const handleChallengeTopGhost = async () => {
-    if (!user?.tutorialCompleted) {
-      toast.error("Complete the Tutorial first!");
-      return;
-    }
-    setLoadingGhost(true);
     try {
-        // Fetch top leaderboard entry
-        const lb = await api<LeaderboardEntry[]>('/api/leaderboard/global-alltime');
+        // Auto-fetch top daily ghost for competition
+        const dateStr = new Date().toISOString().split('T')[0];
+        const lb = await api<LeaderboardEntry[]>(`/api/leaderboard/daily-${dateStr}`);
         if (lb && lb.length > 0 && lb[0].ghostId) {
             const ghost = await api<GhostData>(`/api/ghost/${lb[0].ghostId}`);
             if (ghost && ghost.telemetry) {
-                setupGhostRace(ghost.telemetry, lb[0].username);
-                setGameMode('QUICK');
-                await audioManager.resumeContext();
-                startCountdown();
+                setupGhostRace(ghost.telemetry, `Daily Leader: ${lb[0].username}`);
             } else {
-                toast.error("Ghost data unavailable");
+                clearGhost();
             }
         } else {
-            toast.error("No ghosts available yet");
+            clearGhost();
+            toast.info("You're the first to run today!");
         }
     } catch (e) {
-        console.error(e);
-        toast.error("Failed to load ghost");
+        console.error("Failed to load daily ghost", e);
+        clearGhost();
     } finally {
-        setLoadingGhost(false);
+        setStartingRace(false);
+        startCountdown();
     }
   };
   const handleEquip = async (carId: string) => {
@@ -144,20 +120,20 @@ export function GarageView() {
           transition={{ duration: 0.4 }}
           className="relative w-full max-w-[300px] aspect-square flex items-center justify-center shrink-0"
         >
-          <div
+          <div 
             className="absolute inset-0 rounded-full blur-3xl animate-pulse opacity-20"
             style={{ backgroundColor: currentStyle.accent }}
           />
-          <div
+          <div 
             className="relative z-10 w-56 h-56 rounded-full flex items-center justify-center shadow-2xl backdrop-blur-sm border border-white/10"
-            style={{
+            style={{ 
                 backgroundColor: 'rgba(0,0,0,0.4)',
                 boxShadow: `0 0 30px ${currentStyle.accent}40`
             }}
           >
              <span className="text-6xl filter drop-shadow-lg">🏎️</span>
              {/* Dynamic Car Body Color Overlay (Simulated) */}
-             <div
+             <div 
                 className="absolute inset-0 rounded-full opacity-10 mix-blend-overlay"
                 style={{ backgroundColor: currentStyle.color }}
              />
@@ -185,7 +161,7 @@ export function GarageView() {
                                     ${!unlocked ? 'opacity-50' : ''}
                                 `}
                             >
-                                <div
+                                <div 
                                     className="w-10 h-10 rounded-full mb-1 border border-white/20"
                                     style={{ backgroundColor: style.color }}
                                 >
@@ -218,7 +194,7 @@ export function GarageView() {
                             <Check className="w-4 h-4" /> EQUIPPED
                         </div>
                     ) : (
-                        <Button
+                        <Button 
                             onClick={() => handleEquip(selectedCarId)}
                             size="sm"
                             className="w-full bg-white text-black hover:bg-gray-200 font-bold uppercase"
@@ -253,11 +229,6 @@ export function GarageView() {
                 <>
                     <Play className="mr-2 w-5 h-5 fill-current group-hover:scale-110 transition-transform" />
                     Quick Race
-                    {user?.bestGhostId && (
-                        <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1 bg-black/40 px-2 py-1 rounded text-[9px] text-neon-blue border border-neon-blue/30">
-                            <Zap className="w-3 h-3" /> VS PB
-                        </div>
-                    )}
                 </>
             )}
           </Button>
@@ -278,6 +249,7 @@ export function GarageView() {
           </Button>
           <Button
             onClick={handleDaily}
+            disabled={startingRace}
             variant="outline"
             className={`h-12 border-neon-pink/20 bg-neon-pink/5 hover:bg-neon-pink/10 text-neon-pink relative overflow-hidden ${!isTutorialComplete ? 'opacity-50 cursor-not-allowed' : ''}`}
           >
@@ -299,28 +271,6 @@ export function GarageView() {
               </div>
             </div>
           </Button>
-        </motion.div>
-        {/* Challenge Top Ghost Button */}
-        <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 0.6 }}
-        >
-             <Button
-                onClick={handleChallengeTopGhost}
-                variant="ghost"
-                disabled={loadingGhost || !isTutorialComplete}
-                className="w-full h-8 text-xs text-neon-blue hover:text-white hover:bg-neon-blue/10"
-            >
-                {loadingGhost ? (
-                    <span className="animate-pulse">FETCHING GHOST...</span>
-                ) : (
-                    <>
-                        <Ghost className="w-3 h-3 mr-2" />
-                        CHALLENGE #1 GHOST
-                    </>
-                )}
-            </Button>
         </motion.div>
       </footer>
     </div>

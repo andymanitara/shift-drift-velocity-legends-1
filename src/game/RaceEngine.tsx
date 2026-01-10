@@ -149,6 +149,7 @@ export function RaceEngine() {
       if (physics.state.finished) {
         if (gameState !== 'FINISHED') {
             audioManager.playSfx('finish');
+            // Record final point
             telemetryRef.current.push({
                 t: physics.state.finishTime,
                 rpm: physics.state.rpm,
@@ -179,6 +180,8 @@ export function RaceEngine() {
       const centerX = canvas.width / 2;
       const horizonY = canvas.height * 0.2;
       const scrollOffset = (physics.state.distance * 100) % 200;
+      // Lane Configuration
+      const LANE_OFFSET = 60; // Distance from center for each lane
       // Grid Floor
       ctx.strokeStyle = '#333';
       ctx.lineWidth = 2;
@@ -192,30 +195,39 @@ export function RaceEngine() {
           ctx.lineTo(centerX + width/2, y);
           ctx.stroke();
       }
-      // Vertical lines
+      // Track Borders (Left/Right)
       ctx.strokeStyle = '#00F0FF';
       ctx.lineWidth = 2;
       ctx.shadowBlur = 10;
       ctx.shadowColor = '#00F0FF';
       ctx.beginPath();
-      ctx.moveTo(centerX - 20, horizonY);
+      ctx.moveTo(centerX - 120, horizonY); // Left border
       ctx.lineTo(0, canvas.height);
       ctx.stroke();
       ctx.beginPath();
-      ctx.moveTo(centerX + 20, horizonY);
+      ctx.moveTo(centerX + 120, horizonY); // Right border
       ctx.lineTo(canvas.width, canvas.height);
       ctx.stroke();
+      // Center Divider (Dashed)
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
+      ctx.setLineDash([20, 20]);
+      ctx.lineDashOffset = -scrollOffset;
+      ctx.beginPath();
+      ctx.moveTo(centerX, horizonY);
+      ctx.lineTo(centerX, canvas.height);
+      ctx.stroke();
+      ctx.setLineDash([]);
       ctx.shadowBlur = 0;
       // Side Pillars (Speed Sensation)
       const pillarOffset = (physics.state.distance * 50) % 500;
       ctx.fillStyle = '#222';
       for (let i = 0; i < 5; i++) {
-          const z = (i * 100 + pillarOffset); 
+          const z = (i * 100 + pillarOffset);
           const scale = 100 / (z + 10);
           if (scale > 2 || scale < 0.1) continue;
           const py = horizonY + (canvas.height - horizonY) * scale;
-          const pxLeft = centerX - (300 * scale);
-          const pxRight = centerX + (300 * scale);
+          const pxLeft = centerX - (400 * scale);
+          const pxRight = centerX + (400 * scale);
           const pw = 20 * scale;
           const ph = 100 * scale;
           ctx.fillRect(pxLeft, py - ph, pw, ph);
@@ -223,36 +235,25 @@ export function RaceEngine() {
       }
       // --- FINISH LINE RENDERING ---
       const distToFinish = PHYSICS_CONSTANTS.TRACK_LENGTH - physics.state.distance;
-      // Only draw if within visible range (e.g., 500m)
       if (distToFinish < 500 && distToFinish > -50) {
-          // Projection logic: z is exactly the distance to finish
-          // We use the same scaling factor logic as pillars roughly: scale = 100 / (z + 10)
-          // But we need to map it to screen Y.
-          // At z=0 (finish), scale should be large (at bottom of screen).
-          // At z=large, scale small (at horizon).
-          // Let's use a simple projection that matches the floor grid
-          // y = horizonY + (canvas.height - horizonY) * scale
-          // scale = 1 / (z * factor + 1)
-          // Calibrate factor: at 0m distance, scale should be ~1 (bottom of screen)
-          // At 200m distance, scale should be small.
           const z = Math.max(0, distToFinish);
-          const scale = 10 / (z + 10); // Matches pillar logic
+          const scale = 10 / (z + 10);
           if (scale > 0 && scale < 5) {
               const py = horizonY + (canvas.height - horizonY) * scale;
-              const width = canvas.width * scale * 2;
-              const height = 40 * scale; // Thickness of finish line strip
+              const width = canvas.width * scale * 3; // Wider for 2 lanes
+              const height = 40 * scale;
               // Draw Checkerboard
-              const checkSize = width / 8;
+              const checkSize = width / 12;
               ctx.fillStyle = '#FFFFFF';
               ctx.fillRect(centerX - width/2, py, width, height);
               ctx.fillStyle = '#000000';
               for(let r=0; r<2; r++) {
-                  for(let c=0; c<8; c++) {
+                  for(let c=0; c<12; c++) {
                       if ((r+c)%2 === 0) {
                           ctx.fillRect(
-                              centerX - width/2 + c*checkSize, 
-                              py + r*(height/2), 
-                              checkSize, 
+                              centerX - width/2 + c*checkSize,
+                              py + r*(height/2),
+                              checkSize,
                               height/2
                           );
                       }
@@ -276,10 +277,11 @@ export function RaceEngine() {
       const carY = canvas.height - 150;
       const carW = 80;
       const carH = 120;
-      // --- GHOST RENDERING ---
+      // --- GHOST RENDERING (Right Lane) ---
       if (ghostTelemetry && ghostTelemetry.length > 0 && launchEnabled) {
         const raceTime = now - physics.state.startTime;
         let ghostDist = 0;
+        // Calculate Ghost Distance
         if (raceTime > 0) {
             const lastPt = ghostTelemetry[ghostTelemetry.length - 1];
             if (raceTime >= lastPt.t) {
@@ -298,6 +300,7 @@ export function RaceEngine() {
                 }
             }
         }
+        // Calculate Perspective for Ghost
         const relDist = ghostDist - physics.state.distance;
         const perspectiveStrength = 0.05;
         const scale = 1 / (1 + relDist * perspectiveStrength);
@@ -305,32 +308,37 @@ export function RaceEngine() {
             const ghostY = horizonY + (carY - horizonY) * scale;
             const ghostWidth = carW * scale;
             const ghostHeight = carH * scale;
+            // Lane Offset for Ghost (Right Lane)
+            const ghostX = centerX + (LANE_OFFSET * scale);
             ctx.save();
-            ctx.globalAlpha = 0.4;
-            drawCar(ctx, centerX, ghostY, ghostWidth, ghostHeight, { ...carStyle, color: '#00F0FF', accent: '#FFFFFF' }, 0, 0);
+            ctx.globalAlpha = 0.5; // Semi-transparent
+            drawCar(ctx, ghostX, ghostY, ghostWidth, ghostHeight, { ...carStyle, color: '#00F0FF', accent: '#FFFFFF' }, 0, 0);
+            // Ghost Name Tag
             if (opponentName && scale > 0.3) {
                 ctx.globalAlpha = 0.8;
                 ctx.fillStyle = '#00F0FF';
                 ctx.font = `bold ${Math.max(10, 14 * scale)}px monospace`;
                 ctx.textAlign = 'center';
-                ctx.fillText(opponentName, centerX, ghostY - 10 * scale);
+                ctx.fillText(opponentName, ghostX, ghostY - 10 * scale);
             }
             ctx.restore();
         }
       }
-      // --- PLAYER CAR ---
+      // --- PLAYER CAR (Left Lane) ---
       const shake = (physics.state.rpm / PHYSICS_CONSTANTS.MAX_RPM) * 3;
       const shakeX = (Math.random() - 0.5) * shake;
       const shakeY = (Math.random() - 0.5) * shake;
-      drawCar(ctx, centerX, carY, carW, carH, carStyle, shakeX, shakeY);
+      // Player is always in Left Lane
+      const playerX = centerX - LANE_OFFSET;
+      drawCar(ctx, playerX, carY, carW, carH, carStyle, shakeX, shakeY);
       // Exhaust
       if (physics.state.throttle) {
           ctx.fillStyle = '#FFA500';
           ctx.shadowBlur = 20;
           ctx.shadowColor = '#FFA500';
           ctx.beginPath();
-          ctx.arc(centerX - 20 + shakeX, carY + carH + shakeY, 5 + Math.random() * 8, 0, Math.PI * 2);
-          ctx.arc(centerX + 20 + shakeX, carY + carH + shakeY, 5 + Math.random() * 8, 0, Math.PI * 2);
+          ctx.arc(playerX - 20 + shakeX, carY + carH + shakeY, 5 + Math.random() * 8, 0, Math.PI * 2);
+          ctx.arc(playerX + 20 + shakeX, carY + carH + shakeY, 5 + Math.random() * 8, 0, Math.PI * 2);
           ctx.fill();
           ctx.shadowBlur = 0;
       }
@@ -345,7 +353,7 @@ export function RaceEngine() {
               const length = 50 + Math.random() * 100 * speedFactor;
               const startDist = 100 + Math.random() * 200;
               const x1 = centerX + Math.cos(angle) * startDist;
-              const y1 = horizonY + Math.sin(angle) * startDist; // Radiate from horizon center
+              const y1 = horizonY + Math.sin(angle) * startDist;
               const x2 = centerX + Math.cos(angle) * (startDist + length);
               const y2 = horizonY + Math.sin(angle) * (startDist + length);
               ctx.beginPath();
@@ -363,7 +371,7 @@ export function RaceEngine() {
               ctx.moveTo(drop.x, drop.y);
               ctx.lineTo(drop.x, drop.y + drop.len);
               // Update drop
-              drop.y += drop.speed + (physics.state.speed * 0.5); // Rain falls faster when moving
+              drop.y += drop.speed + (physics.state.speed * 0.5);
               if (drop.y > canvas.height) {
                   drop.y = -drop.len;
                   drop.x = Math.random() * canvas.width;
@@ -412,13 +420,13 @@ export function RaceEngine() {
 }
 // Helper to draw detailed car
 function drawCar(
-    ctx: CanvasRenderingContext2D, 
-    x: number, 
-    y: number, 
-    w: number, 
-    h: number, 
-    style: CarStyle, 
-    shakeX: number, 
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    style: CarStyle,
+    shakeX: number,
     shakeY: number
 ) {
     const cx = x + shakeX;
