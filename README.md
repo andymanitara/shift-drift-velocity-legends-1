@@ -1,5 +1,5 @@
 # Shift & Drift: Velocity Legends
-[aureliabutton]
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/andymanitara/shift-drift-velocity-legends-1)
 **Velocity Legends** is a high-octane, portrait-mode mobile drag racing game built for the Aurelia platform (Cloudflare Workers + Durable Objects). The game prioritizes skill-based mechanics over pay-to-win upgrades, featuring a deterministic physics engine where player input (throttle control and shift timing) directly dictates performance.
 Designed for one-thumb play, this PWA-friendly game offers high replayability through instant restarts, competitive global leaderboards, and asynchronous ghost racing.
 ## 🚀 Key Features
@@ -66,7 +66,7 @@ This command starts the Vite development server (usually at `http://localhost:51
 ## 🚀 Deployment
 This project is designed to be deployed to Cloudflare Workers.
 ### One-Click Deployment
-[aureliabutton]
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/andymanitara/shift-drift-velocity-legends-1)
 ### Manual Deployment
 1.  Build the project:
     ```bash
