@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type { RunTelemetry } from '@shared/types';
-export type GameState = 'SPLASH' | 'MENU' | 'HOUSE' | 'HOUSE_INTERIOR' | 'GARAGE' | 'COUNTDOWN' | 'RACING' | 'FINISHED' | 'LEADERBOARD' | 'PROFILE';
+export type GameState = 'SPLASH' | 'MENU' | 'HOUSE' | 'HOUSE_INTERIOR' | 'GARAGE' | 'COUNTDOWN' | 'RACING' | 'FINISHED' | 'LEADERBOARD' | 'PROFILE' | 'REPLAY';
 export type GameMode = 'QUICK' | 'DAILY' | 'RANKED' | 'TUTORIAL';
 interface RunStats {
   timeMs: number;
@@ -46,29 +46,29 @@ export const useGameStore = create<GameStore>((set) => ({
   tutorialStep: 0,
   startGame: () => set({ gameState: 'RACING' }),
   startCountdown: () => set({ gameState: 'COUNTDOWN' }),
-  finishRace: (stats) => set({ 
+  finishRace: (stats) => set({
     gameState: 'FINISHED',
-    lastRun: stats 
+    lastRun: stats
   }),
-  resetToMenu: () => set({ 
-    gameState: 'MENU', 
-    ghostTelemetry: null, 
+  resetToMenu: () => set({
+    gameState: 'MENU',
+    ghostTelemetry: null,
     ghostVehicleId: null,
-    opponentName: null 
+    opponentName: null
   }),
   setGameState: (state) => set({ gameState: state }),
   setGameMode: (mode) => set({ gameMode: mode }),
   toggleAudio: () => set((state) => ({ isAudioEnabled: !state.isAudioEnabled })),
   toggleHaptics: () => set((state) => ({ isHapticsEnabled: !state.isHapticsEnabled })),
-  setupGhostRace: (telemetry, vehicleId, name) => set({ 
-    ghostTelemetry: telemetry, 
+  setupGhostRace: (telemetry, vehicleId, name) => set({
+    ghostTelemetry: telemetry,
     ghostVehicleId: vehicleId,
-    opponentName: name 
+    opponentName: name
   }),
-  clearGhost: () => set({ 
-    ghostTelemetry: null, 
+  clearGhost: () => set({
+    ghostTelemetry: null,
     ghostVehicleId: null,
-    opponentName: null 
+    opponentName: null
   }),
   setTutorialStep: (step) => set({ tutorialStep: step }),
 }));

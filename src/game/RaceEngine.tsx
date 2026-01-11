@@ -10,6 +10,8 @@ import { audioManager } from './AudioManager';
 import { CAR_STYLES, CarStyle } from './assets';
 import { loadImage, createPattern, getAsphaltTextureURI } from './CanvasUtils';
 import type { RunTelemetry } from '@shared/types';
+import { RotateCcw, X, PlayCircle } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 // --- PARTICLE SYSTEM TYPES ---
 interface Particle {
   x: number;
@@ -33,6 +35,8 @@ export function RaceEngine() {
   // Track previous gears to detect shifts for FX
   const lastGearRef = useRef<number>(0);
   const lastGhostGearRef = useRef<number>(0);
+  // Replay State
+  const replayStartTimeRef = useRef<number>(0);
   // Finishing State for Coasting Sequence
   const finishingStateRef = useRef({
     isFinishing: false,
@@ -49,6 +53,7 @@ export function RaceEngine() {
   const tutorialStep = useGameStore(s => s.tutorialStep);
   const setTutorialStep = useGameStore(s => s.setTutorialStep);
   const setGameState = useGameStore(s => s.setGameState);
+  const lastRun = useGameStore(s => s.lastRun);
   // User & Config
   const user = useUserStore(s => s.user);
   const dailyConfig = useUserStore(s => s.dailyConfig);
@@ -124,6 +129,19 @@ export function RaceEngine() {
         finishTime: 0,
         visualDistance: 0
     };
+    // REPLAY MODE INIT
+    if (gameState === 'REPLAY') {
+        physicsRef.current.reset();
+        telemetryRef.current = [];
+        skidMarksRef.current = [];
+        particlesRef.current = [];
+        lastGearRef.current = 0;
+        lastGhostGearRef.current = 0;
+        replayStartTimeRef.current = performance.now();
+        setLaunchEnabled(false);
+        setCountdown(null);
+        return;
+    }
     // STANDARD RACE START
     if (gameState === 'COUNTDOWN' && gameMode !== 'TUTORIAL') {
       physicsRef.current.reset();
@@ -196,8 +214,8 @@ export function RaceEngine() {
   }, [gameMode, tutorialStep, setTutorialStep]);
   // --- PARTICLE HELPERS ---
   const spawnParticle = (
-    x: number, 
-    y: number, 
+    x: number,
+    y: number,
     type: 'SMOKE' | 'FLAME' | 'SPARK',
     baseSpeed: number
   ) => {
@@ -318,91 +336,137 @@ export function RaceEngine() {
     const render = (now: number) => {
       const dt = (now - lastTime) / 1000;
       lastTime = now;
-      // 1. Update Physics
-      physics.update(dt, launchEnabled);
-      // 2. Update Audio
-      if (physics.state.blownEngine) {
-        audioManager.stopEngine();
-        audioManager.stopSkid();
-      } else {
+      // --- REPLAY MODE LOGIC ---
+      if (gameState === 'REPLAY' && lastRun?.telemetry) {
+        const replayT = now - replayStartTimeRef.current;
+        const totalDuration = lastRun.telemetry[lastRun.telemetry.length - 1].t;
+        // Loop Replay
+        if (replayT > totalDuration + 2000) {
+            replayStartTimeRef.current = now;
+            // Clear particles on loop
+            particlesRef.current = [];
+            skidMarksRef.current = [];
+        }
+        // Interpolate Telemetry
+        let currentPt = lastRun.telemetry[0];
+        if (replayT > 0) {
+            // Find segment
+            // Simple linear scan (optimization: remember last index)
+            for (let i = 0; i < lastRun.telemetry.length - 1; i++) {
+                if (replayT >= lastRun.telemetry[i].t && replayT < lastRun.telemetry[i+1].t) {
+                    const p0 = lastRun.telemetry[i];
+                    const p1 = lastRun.telemetry[i+1];
+                    const ratio = (replayT - p0.t) / (p1.t - p0.t);
+                    currentPt = {
+                        t: replayT,
+                        rpm: p0.rpm + (p1.rpm - p0.rpm) * ratio,
+                        speed: p0.speed + (p1.speed - p0.speed) * ratio,
+                        gear: p0.gear, // Discrete
+                        d: p0.d + (p1.d - p0.d) * ratio
+                    };
+                    break;
+                }
+            }
+            if (replayT >= totalDuration) {
+                currentPt = lastRun.telemetry[lastRun.telemetry.length - 1];
+            }
+        }
+        // Update Physics State for Visuals
+        physics.state.rpm = currentPt.rpm;
+        physics.state.speed = currentPt.speed;
+        physics.state.gear = currentPt.gear;
+        physics.state.distance = currentPt.d;
+        physics.state.throttle = true; // Assume throttle for visuals
+        // Replay Audio (Simplified)
         audioManager.updateEngine(physics.state.rpm);
-        // Skid Audio
-        if (physics.state.isSkidding && physics.state.speed > 5) {
-            audioManager.startSkid();
-        } else {
+      } else {
+        // --- NORMAL GAMEPLAY LOGIC ---
+        // 1. Update Physics
+        physics.update(dt, launchEnabled);
+        // 2. Update Audio
+        if (physics.state.blownEngine) {
+            audioManager.stopEngine();
             audioManager.stopSkid();
+        } else {
+            audioManager.updateEngine(physics.state.rpm);
+            // Skid Audio
+            if (physics.state.isSkidding && physics.state.speed > 5) {
+                audioManager.startSkid();
+            } else {
+                audioManager.stopSkid();
+            }
         }
-      }
-      // Check for Boost Audio Trigger
-      if (physics.state.feedback && physics.state.feedback.id > lastFeedbackIdRef.current) {
-        lastFeedbackIdRef.current = physics.state.feedback.id;
-        if (physics.state.feedback.text.includes("PERFECT") || physics.state.feedback.text.includes("BOOST")) {
-            audioManager.playBoost();
+        // Check for Boost Audio Trigger
+        if (physics.state.feedback && physics.state.feedback.id > lastFeedbackIdRef.current) {
+            lastFeedbackIdRef.current = physics.state.feedback.id;
+            if (physics.state.feedback.text.includes("PERFECT") || physics.state.feedback.text.includes("BOOST")) {
+                audioManager.playBoost();
+            }
         }
-      }
-      // 3. Record Telemetry
-      if ((gameState === 'RACING' || (gameMode === 'TUTORIAL' && launchEnabled)) && !physics.state.finished) {
-        if (now - lastTelemetryTime > 100) {
-          telemetryRef.current.push({
-            t: now - physics.state.startTime,
-            rpm: physics.state.rpm,
-            speed: physics.state.speed,
-            gear: physics.state.gear,
-            d: physics.state.distance
-          });
-          lastTelemetryTime = now;
-        }
-      }
-      // 4. Check End Condition & Handle Coasting
-      if (physics.state.finished) {
-        if (!finishingStateRef.current.isFinishing) {
-            // First frame of finish
-            finishingStateRef.current.isFinishing = true;
-            finishingStateRef.current.finishTime = now;
-            finishingStateRef.current.visualDistance = physics.state.distance;
-            // Record final point
+        // 3. Record Telemetry
+        if ((gameState === 'RACING' || (gameMode === 'TUTORIAL' && launchEnabled)) && !physics.state.finished) {
+            if (now - lastTelemetryTime > 100) {
             telemetryRef.current.push({
-                t: physics.state.finishTime,
+                t: now - physics.state.startTime,
                 rpm: physics.state.rpm,
                 speed: physics.state.speed,
                 gear: physics.state.gear,
                 d: physics.state.distance
             });
-            const stats = {
-                timeMs: physics.state.finishTime,
-                perfectShifts: physics.state.perfectShifts,
-                maxSpeed: physics.state.speed,
-                grade: physics.state.blownEngine ? null : calculateGrade(physics.state.finishTime),
-                telemetry: telemetryRef.current,
-                blownEngine: physics.state.blownEngine
-            };
-            if (physics.state.blownEngine) {
-                // Immediate stop for blown engine
-                audioManager.stopEngine();
-                audioManager.stopSkid();
-                finishRace(stats);
-                return; // Stop rendering immediately
-            } else {
-                // Coasting sequence
-                audioManager.playSfx('finish');
-                // Delay transition to results
-                setTimeout(() => {
-                    finishRace(stats);
-                }, 1500);
+            lastTelemetryTime = now;
             }
         }
-        if (physics.state.blownEngine) return; // Should have returned above, but safety check
-        // Coasting Physics (Visual Only)
-        // Simulate coasting by incrementing visual distance based on decayed speed
-        const timeSinceFinish = (now - finishingStateRef.current.finishTime) / 1000;
-        const decay = Math.pow(0.95, timeSinceFinish); // Decaying speed factor
-        const currentVisualSpeed = physics.state.speed * decay;
-        finishingStateRef.current.visualDistance += currentVisualSpeed * dt;
+        // 4. Check End Condition & Handle Coasting
+        if (physics.state.finished) {
+            if (!finishingStateRef.current.isFinishing) {
+                // First frame of finish
+                finishingStateRef.current.isFinishing = true;
+                finishingStateRef.current.finishTime = now;
+                finishingStateRef.current.visualDistance = physics.state.distance;
+                // Record final point
+                telemetryRef.current.push({
+                    t: physics.state.finishTime,
+                    rpm: physics.state.rpm,
+                    speed: physics.state.speed,
+                    gear: physics.state.gear,
+                    d: physics.state.distance
+                });
+                const stats = {
+                    timeMs: physics.state.finishTime,
+                    perfectShifts: physics.state.perfectShifts,
+                    maxSpeed: physics.state.speed,
+                    grade: physics.state.blownEngine ? null : calculateGrade(physics.state.finishTime),
+                    telemetry: telemetryRef.current,
+                    blownEngine: physics.state.blownEngine
+                };
+                if (physics.state.blownEngine) {
+                    // Immediate stop for blown engine
+                    audioManager.stopEngine();
+                    audioManager.stopSkid();
+                    finishRace(stats);
+                    return; // Stop rendering immediately
+                } else {
+                    // Coasting sequence
+                    audioManager.playSfx('finish');
+                    // Delay transition to results
+                    setTimeout(() => {
+                        finishRace(stats);
+                    }, 1500);
+                }
+            }
+            if (physics.state.blownEngine) return; // Should have returned above, but safety check
+            // Coasting Physics (Visual Only)
+            // Simulate coasting by incrementing visual distance based on decayed speed
+            const timeSinceFinish = (now - finishingStateRef.current.finishTime) / 1000;
+            const decay = Math.pow(0.95, timeSinceFinish); // Decaying speed factor
+            const currentVisualSpeed = physics.state.speed * decay;
+            finishingStateRef.current.visualDistance += currentVisualSpeed * dt;
+        }
       }
       // Determine Render Distance
       // Use physics distance normally, but switch to visual distance during coasting
-      const renderDistance = finishingStateRef.current.isFinishing 
-        ? finishingStateRef.current.visualDistance 
+      const renderDistance = finishingStateRef.current.isFinishing
+        ? finishingStateRef.current.visualDistance
         : physics.state.distance;
       // 5. Render - PURE 2D TOP-DOWN
       // Clear Screen
@@ -475,9 +539,9 @@ export function RaceEngine() {
               for(let c=0; c<cols; c++) {
                   ctx.fillStyle = (r+c)%2 === 0 ? '#fff' : '#000';
                   ctx.fillRect(
-                      trackLeft + c*checkSize, 
-                      finishScreenY - (rows*checkSize)/2 + r*checkSize, 
-                      checkSize, 
+                      trackLeft + c*checkSize,
+                      finishScreenY - (rows*checkSize)/2 + r*checkSize,
+                      checkSize,
                       checkSize
                   );
               }
@@ -521,7 +585,9 @@ export function RaceEngine() {
       ctx.restore();
       // --- GHOST CAR RENDERING ---
       if (ghostTelemetry && ghostTelemetry.length > 0) {
-        const raceTime = physics.state.startTime > 0 ? now - physics.state.startTime : 0;
+        const raceTime = gameState === 'REPLAY' 
+            ? now - replayStartTimeRef.current 
+            : (physics.state.startTime > 0 ? now - physics.state.startTime : 0);
         const ghostAlpha = 0.6;
         let ghostDist = 0;
         let ghostGear = 0;
@@ -690,13 +756,33 @@ export function RaceEngine() {
         cancelAnimationFrame(rafId);
         window.removeEventListener('resize', handleResize);
     };
-  }, [gameState, finishRace, ghostTelemetry, opponentName, launchEnabled, gameMode, weather, playerCarStyle, ghostCarStyle]);
+  }, [gameState, finishRace, ghostTelemetry, opponentName, launchEnabled, gameMode, weather, playerCarStyle, ghostCarStyle, lastRun]);
   return (
     <div className="relative w-full h-full overflow-hidden bg-black">
       <canvas ref={canvasRef} className="block w-full h-full" />
       <HUD physics={physicsRef} ghostTelemetry={ghostTelemetry} />
-      <InputController physics={physicsRef} />
+      {/* Only show input controller if NOT in replay */}
+      {gameState !== 'REPLAY' && <InputController physics={physicsRef} />}
       {gameMode === 'TUTORIAL' && <TutorialOverlay physics={physicsRef} />}
+      {/* Replay Overlay */}
+      {gameState === 'REPLAY' && (
+        <div className="absolute inset-0 z-50 pointer-events-none flex flex-col justify-between p-6">
+            <div className="flex justify-center">
+                <div className="bg-neon-blue/20 border border-neon-blue/50 px-4 py-2 rounded-full flex items-center gap-2 backdrop-blur-md">
+                    <PlayCircle className="w-4 h-4 text-neon-blue animate-pulse" />
+                    <span className="text-neon-blue font-bold tracking-widest text-xs">REPLAY MODE</span>
+                </div>
+            </div>
+            <div className="flex justify-center pointer-events-auto">
+                <Button 
+                    onClick={() => setGameState('FINISHED')}
+                    className="bg-red-500/20 hover:bg-red-500/40 text-red-500 border border-red-500/50 backdrop-blur-md"
+                >
+                    <X className="w-4 h-4 mr-2" /> EXIT REPLAY
+                </Button>
+            </div>
+        </div>
+      )}
       <AnimatePresence>
         {countdown !== null && (
           <motion.div
@@ -711,7 +797,7 @@ export function RaceEngine() {
               {countdown}
             </span>
             {opponentName && (
-                <motion.span 
+                <motion.span
                     initial={{ opacity: 0, y: 20 }}
                     animate={{ opacity: 1, y: 0 }}
                     className="text-2xl font-display italic text-white mt-4 drop-shadow-md"

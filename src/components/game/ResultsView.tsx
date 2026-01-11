@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { motion } from 'framer-motion';
-import { RotateCcw, Home, Share2, Award, Loader2, CheckCircle, Swords, AlertTriangle, Car, Link as LinkIcon } from 'lucide-react';
+import { RotateCcw, Home, Share2, Award, Loader2, CheckCircle, Swords, AlertTriangle, Car, Link as LinkIcon, PlayCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { useGameStore } from '@/store/gameStore';
@@ -12,6 +12,7 @@ export function ResultsView() {
   const lastRun = useGameStore(s => s.lastRun);
   const resetToMenu = useGameStore(s => s.resetToMenu);
   const startCountdown = useGameStore(s => s.startCountdown);
+  const setGameState = useGameStore(s => s.setGameState);
   const gameMode = useGameStore(s => s.gameMode);
   const ghostTelemetry = useGameStore(s => s.ghostTelemetry);
   const opponentName = useGameStore(s => s.opponentName);
@@ -77,7 +78,7 @@ export function ResultsView() {
   const handleShare = async () => {
     if (!lastRun) return;
     const time = (lastRun.timeMs / 1000).toFixed(3);
-    let text = lastRun.blownEngine
+    let text = lastRun.blownEngine 
         ? `I blew my engine in Velocity Legends! 💥🏎️`
         : `I just ran a ${time}s in Velocity Legends! Can you beat my time? 🏎️💨`;
     if (submittedGhostId) {
@@ -261,6 +262,15 @@ export function ResultsView() {
                   {submittedGhostId ? 'Challenge' : 'Share'}
                 </Button>
               </div>
+              {/* Watch Replay Button */}
+              <Button 
+                onClick={() => setGameState('REPLAY')} 
+                variant="outline" 
+                className="w-full h-12 border-neon-blue/30 bg-neon-blue/5 hover:bg-neon-blue/10 text-neon-blue"
+              >
+                <PlayCircle className="mr-2 w-4 h-4" />
+                Watch Replay
+              </Button>
             </>
           )}
         </div>

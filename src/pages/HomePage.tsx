@@ -71,7 +71,7 @@ export function HomePage() {
             <GarageView />
           </motion.div>
         )}
-        {(gameState === 'COUNTDOWN' || gameState === 'RACING') && (
+        {(gameState === 'COUNTDOWN' || gameState === 'RACING' || gameState === 'REPLAY') && (
           <motion.div
             key="race"
             initial={{ opacity: 0 }}
