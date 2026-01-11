@@ -612,36 +612,43 @@ export function RaceEngine() {
             // Use the global raceStartTime set in the countdown logic
             // Apply Reaction Time Delay: Ghost waits at start line until reaction time passes
             const timeSinceGreen = physics.state.raceStartTime > 0 ? (perfNow - physics.state.raceStartTime) : 0;
-            ghostTime = timeSinceGreen - (ghostReactionTime || 0);
+            ghostTime = timeSinceGreen - (ghostReactionTime ?? 0);
         }
         const ghostAlpha = 0.6;
         let ghostDist = 0;
         let ghostGear = 0;
         // Calculate Ghost Distance & Gear
-        if (ghostTime > 0) {
+        if (ghostTime <= 0) {
+            ghostDist = 0;
+            ghostGear = 0;
+        } else {
             const lastPt = ghostTelemetry[ghostTelemetry.length - 1];
             if (ghostTime >= lastPt.t) {
                 ghostDist = lastPt.d;
                 ghostGear = lastPt.gear;
             } else {
-                const nextIdx = ghostTelemetry.findIndex(p => p.t >= ghostTime);
-                if (nextIdx === 0) {
+                // Robust segment search
+                let found = false;
+                for (let i = 0; i < ghostTelemetry.length - 1; i++) {
+                    if (ghostTime >= ghostTelemetry[i].t && ghostTime < ghostTelemetry[i+1].t) {
+                        const t0 = ghostTelemetry[i].t;
+                        const t1 = ghostTelemetry[i+1].t;
+                        const d0 = ghostTelemetry[i].d;
+                        const d1 = ghostTelemetry[i+1].d;
+                        const ratio = (ghostTime - t0) / (t1 - t0);
+                        ghostDist = d0 + (d1 - d0) * ratio;
+                        ghostGear = ghostTelemetry[i].gear;
+                        found = true;
+                        break;
+                    }
+                }
+                if (!found) {
+                    // Fallback if time is within range but loop missed (shouldn't happen with sorted data)
+                    // or if it's before the first point (handled by <= 0 check usually, but just in case)
                     ghostDist = ghostTelemetry[0].d;
                     ghostGear = ghostTelemetry[0].gear;
-                } else if (nextIdx !== -1) {
-                    const prev = ghostTelemetry[nextIdx - 1];
-                    const next = ghostTelemetry[nextIdx];
-                    const ratio = (ghostTime - prev.t) / (next.t - prev.t);
-                    ghostDist = prev.d + (next.d - prev.d) * ratio;
-                    ghostGear = prev.gear;
-                } else {
-                    ghostDist = lastPt.d;
-                    ghostGear = lastPt.gear;
                 }
             }
-        } else {
-            ghostDist = 0;
-            ghostGear = 0;
         }
         // Calculate Ghost Screen Position
         const ghostX = centerX + LANE_WIDTH / 2;

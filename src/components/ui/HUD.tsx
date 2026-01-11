@@ -153,7 +153,7 @@ export function HUD({ physics, ghostTelemetry }: HUDProps) {
           if (ghostTelemetry && ghostTelemetry.length > 0) {
               // Use raceStartTime for ghost sync
               const timeSinceGreen = state.raceStartTime > 0 ? performance.now() - state.raceStartTime : 0;
-              const ghostTime = timeSinceGreen - (ghostReactionTime || 0);
+              const ghostTime = timeSinceGreen - (ghostReactionTime ?? 0);
               let ghostDist = 0;
               if (ghostTime <= 0) {
                   ghostDist = 0;
