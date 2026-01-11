@@ -15,6 +15,7 @@ export function RaceEngine() {
   const physicsRef = useRef(new PhysicsEngine());
   const telemetryRef = useRef<RunTelemetry>([]);
   const lastFeedbackIdRef = useRef(0);
+  const skidMarksRef = useRef<{ d: number, x: number, alpha: number }[]>([]);
   // Zustand selectors
   const gameState = useGameStore(s => s.gameState);
   const gameMode = useGameStore(s => s.gameMode);
@@ -99,6 +100,7 @@ export function RaceEngine() {
       physicsRef.current.reset();
       physicsRef.current.state.gear = 0;
       telemetryRef.current = [];
+      skidMarksRef.current = []; // Clear skids
       setLaunchEnabled(false);
       let count = 3;
       setCountdown(count);
@@ -123,6 +125,7 @@ export function RaceEngine() {
         if (tutorialStep === 0) {
             physicsRef.current.reset();
             physicsRef.current.state.gear = 0;
+            skidMarksRef.current = [];
             setLaunchEnabled(false);
         }
     }
@@ -248,7 +251,6 @@ export function RaceEngine() {
       const centerX = canvas.width / 2;
       const playerScreenY = canvas.height * 0.7; // Fixed player Y position
       // Calculate Scroll Offset (World Y)
-      // We move the world down as player moves up (distance increases)
       const scrollY = physics.state.distance * PIXELS_PER_METER;
       // --- TRACK RENDERING ---
       ctx.save();
@@ -291,19 +293,6 @@ export function RaceEngine() {
       ctx.lineTo(trackLeft + TRACK_WIDTH, canvas.height);
       ctx.stroke();
       // Start Line
-      const startLineY = playerScreenY + scrollY; // When dist=0, line is at playerY. Wait, no.
-      // When dist=0, player is at 0. Screen Y is fixed.
-      // World Y of Start Line is 0.
-      // Screen Y of Start Line = playerScreenY + (0 - distance) * Scale
-      // Actually: ScreenY = playerScreenY + (WorldY - PlayerWorldY) * Scale
-      // Since Y grows UP in world (distance), but DOWN in screen (pixels)?
-      // Let's stick to: Distance increases -> World moves DOWN relative to player.
-      // ScreenY = playerScreenY + (PlayerDist - ObjectDist) * Scale ? No.
-      // If Object is at 0 (Start), and Player is at 100. Object is BEHIND player.
-      // So Object should be lower on screen (higher Y value).
-      // ScreenY = playerScreenY + (PlayerDist - ObjectDist) * Scale.
-      // Check: PlayerDist=0, Object=0 -> ScreenY = playerScreenY. Correct.
-      // PlayerDist=10, Object=0 -> ScreenY = playerScreenY + 10*20 = Lower. Correct.
       const drawHorizontalLine = (distMeters: number, color: string, width: number) => {
           const screenY = playerScreenY + (physics.state.distance - distMeters) * PIXELS_PER_METER;
           if (screenY > -50 && screenY < canvas.height + 50) {
@@ -325,9 +314,9 @@ export function RaceEngine() {
               for(let c=0; c<cols; c++) {
                   ctx.fillStyle = (r+c)%2 === 0 ? '#fff' : '#000';
                   ctx.fillRect(
-                      trackLeft + c*checkSize, 
-                      finishScreenY - (rows*checkSize)/2 + r*checkSize, 
-                      checkSize, 
+                      trackLeft + c*checkSize,
+                      finishScreenY - (rows*checkSize)/2 + r*checkSize,
+                      checkSize,
                       checkSize
                   );
               }
@@ -337,6 +326,38 @@ export function RaceEngine() {
           ctx.fillRect(trackLeft - 20, finishScreenY - 20, 20, 40);
           ctx.fillRect(trackLeft + TRACK_WIDTH, finishScreenY - 20, 20, 40);
       }
+      // --- SKID MARKS RENDERING ---
+      // Update Skid Marks
+      if (physics.state.isSkidding) {
+          const playerX = centerX - LANE_WIDTH / 2;
+          const tireOffset = 20;
+          skidMarksRef.current.push({
+              d: physics.state.distance,
+              x: playerX - tireOffset,
+              alpha: 1.0
+          });
+          skidMarksRef.current.push({
+              d: physics.state.distance,
+              x: playerX + tireOffset,
+              alpha: 1.0
+          });
+      }
+      // Draw Skid Marks
+      ctx.save();
+      ctx.fillStyle = '#111'; // Dark skid mark
+      for (let i = 0; i < skidMarksRef.current.length; i++) {
+          const mark = skidMarksRef.current[i];
+          const screenY = playerScreenY + (physics.state.distance - mark.d) * PIXELS_PER_METER;
+          // Pruning & Visibility Check
+          if (screenY > canvas.height + 100) {
+              // Optimization: Could remove from array here, but for MVP just skip
+              continue;
+          }
+          if (screenY < -100) continue;
+          ctx.globalAlpha = mark.alpha * 0.5;
+          ctx.fillRect(mark.x - 4, screenY, 8, 4);
+      }
+      ctx.restore();
       // --- GHOST CAR RENDERING ---
       if (ghostTelemetry && ghostTelemetry.length > 0 && launchEnabled) {
         const raceTime = now - physics.state.startTime;
@@ -378,10 +399,10 @@ export function RaceEngine() {
                 // Draw Ghost
                 if (assetsRef.current.ghostCar) {
                     ctx.drawImage(
-                        assetsRef.current.ghostCar, 
-                        ghostX - CAR_WIDTH/2, 
-                        ghostScreenY - CAR_HEIGHT/2, 
-                        CAR_WIDTH, 
+                        assetsRef.current.ghostCar,
+                        ghostX - CAR_WIDTH/2,
+                        ghostScreenY - CAR_HEIGHT/2,
+                        CAR_WIDTH,
                         CAR_HEIGHT
                     );
                 } else {
@@ -428,10 +449,10 @@ export function RaceEngine() {
       // Draw Player Car
       if (assetsRef.current.playerCar) {
           ctx.drawImage(
-              assetsRef.current.playerCar, 
-              playerX - CAR_WIDTH/2, 
-              playerScreenY - CAR_HEIGHT/2, 
-              CAR_WIDTH, 
+              assetsRef.current.playerCar,
+              playerX - CAR_WIDTH/2,
+              playerScreenY - CAR_HEIGHT/2,
+              CAR_WIDTH,
               CAR_HEIGHT
           );
       } else {
@@ -526,7 +547,7 @@ export function RaceEngine() {
               {countdown}
             </span>
             {opponentName && (
-                <motion.span
+                <motion.span 
                     initial={{ opacity: 0, y: 20 }}
                     animate={{ opacity: 1, y: 0 }}
                     className="text-2xl font-display italic text-white mt-4 drop-shadow-md"
@@ -542,11 +563,11 @@ export function RaceEngine() {
 }
 // Fallback renderer (Simple 2D Rectangle)
 function drawCarFallback(
-    ctx: CanvasRenderingContext2D,
-    x: number,
-    y: number,
-    w: number,
-    h: number,
+    ctx: CanvasRenderingContext2D, 
+    x: number, 
+    y: number, 
+    w: number, 
+    h: number, 
     style: CarStyle
 ) {
     const hw = w/2;

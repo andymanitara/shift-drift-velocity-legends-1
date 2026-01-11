@@ -50,6 +50,8 @@ export interface PhysicsState {
   gripModifier: number;
   // New field for Streak
   currentStreak: number;
+  // New field for Visuals
+  isSkidding: boolean;
 }
 export interface PhysicsModifiers {
   gearWindowScale: number; // 1.0 = normal, <1.0 = harder
@@ -82,6 +84,7 @@ export class PhysicsEngine {
       feedback: null,
       gripModifier: 1.0,
       currentStreak: 0,
+      isSkidding: false,
     };
   }
   reset() {
@@ -118,7 +121,7 @@ export class PhysicsEngine {
       this.state.currentStreak++;
       // Apply Speed Boost for Perfect Shift
       // Base boost + bonus for streak
-      const boost = 2.0 + (this.state.currentStreak * 1.0); 
+      const boost = 2.0 + (this.state.currentStreak * 1.0);
       this.state.speed += boost;
       const text = this.state.currentStreak > 1 
         ? `PERFECT CHAIN x${this.state.currentStreak}` 
@@ -176,6 +179,13 @@ export class PhysicsEngine {
       } else {
         this.state.gripModifier = Math.min(1.0, this.state.gripModifier + decayRate);
       }
+    }
+    // Update Skidding State
+    // Skidding happens if grip is compromised significantly
+    if (this.state.gripModifier < 0.95) {
+        this.state.isSkidding = true;
+    } else {
+        this.state.isSkidding = false;
     }
     // --- REDLINE ABUSE CHECK ---
     if (this.state.rpm >= PHYSICS_CONSTANTS.REDLINE_RPM) {

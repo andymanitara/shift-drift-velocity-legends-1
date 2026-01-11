@@ -14,6 +14,8 @@ export function HUD({ physics }: HUDProps) {
   const feedbackRef = useRef<HTMLDivElement>(null);
   const launchZoneRef = useRef<HTMLDivElement>(null);
   const streakRef = useRef<HTMLDivElement>(null);
+  const perfectZoneRef = useRef<HTMLDivElement>(null);
+  const gasPedalRef = useRef<HTMLDivElement>(null);
   // We use a ref to track the last feedback ID to avoid re-triggering animations unnecessarily
   const lastFeedbackIdRef = useRef<number>(0);
   // Access game state for conditional rendering (Launch Zone)
@@ -22,6 +24,7 @@ export function HUD({ physics }: HUDProps) {
     let rafId: number;
     const update = () => {
       const state = physics.current.state;
+      const modifiers = physics.current.modifiers;
       // Update RPM Bar
       if (rpmBarRef.current) {
         const pct = Math.min(100, (state.rpm / PHYSICS_CONSTANTS.MAX_RPM) * 100);
@@ -34,6 +37,32 @@ export function HUD({ physics }: HUDProps) {
         } else {
             rpmBarRef.current.style.backgroundColor = '#ffffff'; // White
         }
+      }
+      // Dynamic Perfect Zone Rendering
+      if (perfectZoneRef.current) {
+          const baseCenter = (PHYSICS_CONSTANTS.PERFECT_WINDOW_MIN + PHYSICS_CONSTANTS.PERFECT_WINDOW_MAX) / 2;
+          const baseWidth = PHYSICS_CONSTANTS.PERFECT_WINDOW_MAX - PHYSICS_CONSTANTS.PERFECT_WINDOW_MIN;
+          const scaledWidth = baseWidth * modifiers.gearWindowScale;
+          const minRPM = baseCenter - (scaledWidth / 2);
+          const maxRPM = baseCenter + (scaledWidth / 2);
+          const bottomPct = (minRPM / PHYSICS_CONSTANTS.MAX_RPM) * 100;
+          const heightPct = ((maxRPM - minRPM) / PHYSICS_CONSTANTS.MAX_RPM) * 100;
+          perfectZoneRef.current.style.bottom = `${bottomPct}%`;
+          perfectZoneRef.current.style.height = `${heightPct}%`;
+      }
+      // Gas Pedal Feedback
+      if (gasPedalRef.current) {
+          if (state.throttle) {
+              gasPedalRef.current.style.backgroundColor = 'rgba(255, 255, 255, 0.3)';
+              gasPedalRef.current.style.transform = 'scale(0.95)';
+              gasPedalRef.current.style.borderColor = 'rgba(255, 255, 255, 0.8)';
+              gasPedalRef.current.style.boxShadow = '0 0 15px rgba(255, 255, 255, 0.2)';
+          } else {
+              gasPedalRef.current.style.backgroundColor = 'rgba(255, 255, 255, 0.05)';
+              gasPedalRef.current.style.transform = 'scale(1)';
+              gasPedalRef.current.style.borderColor = 'rgba(255, 255, 255, 0.2)';
+              gasPedalRef.current.style.boxShadow = 'none';
+          }
       }
       // Update Text
       if (rpmTextRef.current) rpmTextRef.current.innerText = Math.floor(state.rpm).toString();
@@ -156,12 +185,13 @@ export function HUD({ physics }: HUDProps) {
         >
             <span className="absolute right-6 top-1/2 -translate-y-1/2 text-[8px] text-blue-400 font-bold whitespace-nowrap tracking-widest transition-transform duration-75">LAUNCH</span>
         </div>
-        {/* Perfect Zone Marker (Green) */}
+        {/* Perfect Zone Marker (Green) - Dynamic Ref */}
         <div 
-            className="absolute w-full bg-green-900/50"
+            ref={perfectZoneRef}
+            className="absolute w-full bg-green-900/50 transition-all duration-300"
             style={{ 
-                bottom: `${(PHYSICS_CONSTANTS.PERFECT_WINDOW_MIN / PHYSICS_CONSTANTS.MAX_RPM) * 100}%`,
-                height: `${((PHYSICS_CONSTANTS.PERFECT_WINDOW_MAX - PHYSICS_CONSTANTS.PERFECT_WINDOW_MIN) / PHYSICS_CONSTANTS.MAX_RPM) * 100}%`
+                bottom: '0%', // Set by JS
+                height: '0%'  // Set by JS
             }}
         />
         {/* Redline Marker (Red) */}
@@ -185,8 +215,11 @@ export function HUD({ physics }: HUDProps) {
       </div>
       {/* Gas Pedal Visual (Bottom Right - Thumb Optimized) */}
       <div className="absolute bottom-0 right-0 pb-safe pr-4 mb-6">
-        <div className="w-28 h-36 border-2 border-white/20 bg-white/5 rounded-xl flex items-center justify-center backdrop-blur-sm">
-            <span className="text-white/50 font-display text-lg tracking-widest">GAS</span>
+        <div 
+            ref={gasPedalRef}
+            className="w-28 h-36 border-2 border-white/20 bg-white/5 rounded-xl flex items-center justify-center backdrop-blur-sm transition-all duration-75"
+        >
+            <span className="text-white/50 font-display text-lg tracking-widest pointer-events-none">GAS</span>
         </div>
       </div>
       {/* Shift Hint */}
