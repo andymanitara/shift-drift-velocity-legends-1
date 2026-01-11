@@ -164,6 +164,8 @@ export function RaceEngine() {
           clearInterval(interval);
           setCountdown(null);
           audioManager.playSfx('go');
+          // Set Global Race Start Time (Green Light)
+          physicsRef.current.state.raceStartTime = performance.now();
           setGameState('RACING');
           setLaunchEnabled(true);
         }
@@ -204,6 +206,8 @@ export function RaceEngine() {
                         clearInterval(interval);
                         setCountdown(null);
                         audioManager.playSfx('go');
+                        // Set Global Race Start Time for Tutorial too
+                        physicsRef.current.state.raceStartTime = performance.now();
                         setLaunchEnabled(true);
                     }
                 }, 1000);
@@ -349,6 +353,8 @@ export function RaceEngine() {
             particlesRef.current = [];
             skidMarksRef.current = [];
         }
+        // Sync raceStartTime for HUD
+        physics.state.raceStartTime = perfNow - replayT;
         // Interpolate Telemetry
         let currentPt = lastRun.telemetry[0];
         if (replayT > 0) {
@@ -587,27 +593,33 @@ export function RaceEngine() {
       ctx.restore();
       // --- GHOST CAR RENDERING ---
       if (ghostTelemetry && ghostTelemetry.length > 0) {
-        const raceTime = gameState === 'REPLAY'
-            ? perfNow - replayStartTimeRef.current
-            : (physics.state.startTime > 0 ? Math.max(0, perfNow - physics.state.startTime) : 0);
+        // Calculate Ghost Time relative to Race Start (Green Light)
+        // If in Replay, use replay time. If Racing, use time since Green Light.
+        let ghostTime = 0;
+        if (gameState === 'REPLAY') {
+            ghostTime = perfNow - replayStartTimeRef.current;
+        } else {
+            // If race has started (green light), ghost moves.
+            ghostTime = physics.state.raceStartTime > 0 ? perfNow - physics.state.raceStartTime : 0;
+        }
         const ghostAlpha = 0.6;
         let ghostDist = 0;
         let ghostGear = 0;
         // Calculate Ghost Distance & Gear
-        if (raceTime > 0) {
+        if (ghostTime > 0) {
             const lastPt = ghostTelemetry[ghostTelemetry.length - 1];
-            if (raceTime >= lastPt.t) {
+            if (ghostTime >= lastPt.t) {
                 ghostDist = lastPt.d;
                 ghostGear = lastPt.gear;
             } else {
-                const nextIdx = ghostTelemetry.findIndex(p => p.t >= raceTime);
+                const nextIdx = ghostTelemetry.findIndex(p => p.t >= ghostTime);
                 if (nextIdx === 0) {
                     ghostDist = ghostTelemetry[0].d;
                     ghostGear = ghostTelemetry[0].gear;
                 } else if (nextIdx !== -1) {
                     const prev = ghostTelemetry[nextIdx - 1];
                     const next = ghostTelemetry[nextIdx];
-                    const ratio = (raceTime - prev.t) / (next.t - prev.t);
+                    const ratio = (ghostTime - prev.t) / (next.t - prev.t);
                     ghostDist = prev.d + (next.d - prev.d) * ratio;
                     ghostGear = prev.gear;
                 } else {
@@ -776,7 +788,7 @@ export function RaceEngine() {
                 </div>
             </div>
             <div className="flex justify-center pointer-events-auto">
-                <Button 
+                <Button
                     onClick={() => setGameState('FINISHED')}
                     className="bg-red-500/20 hover:bg-red-500/40 text-red-500 border border-red-500/50 backdrop-blur-md"
                 >

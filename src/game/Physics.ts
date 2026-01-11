@@ -38,7 +38,8 @@ export interface PhysicsState {
   shiftStartTime: number;
   throttle: boolean;
   finished: boolean;
-  startTime: number;
+  startTime: number; // Player's launch time (when they start moving)
+  raceStartTime: number; // Global race start time (Green Light)
   finishTime: number;
   perfectShifts: number;
   badShifts: number;
@@ -75,6 +76,7 @@ export class PhysicsEngine {
       throttle: false,
       finished: false,
       startTime: 0,
+      raceStartTime: 0,
       finishTime: 0,
       perfectShifts: 0,
       badShifts: 0,
@@ -123,8 +125,8 @@ export class PhysicsEngine {
       // Base boost + bonus for streak
       const boost = 2.0 + (this.state.currentStreak * 1.0);
       this.state.speed += boost;
-      const text = this.state.currentStreak > 1 
-        ? `PERFECT CHAIN x${this.state.currentStreak}` 
+      const text = this.state.currentStreak > 1
+        ? `PERFECT CHAIN x${this.state.currentStreak}`
         : "PERFECT SHIFT";
       this.addFeedback(text, "positive");
     } else if (this.state.gear > 0) {
@@ -237,7 +239,7 @@ export class PhysicsEngine {
     if (this.state.rpm < PHYSICS_CONSTANTS.IDLE_RPM) this.state.rpm = PHYSICS_CONSTANTS.IDLE_RPM;
     // Calculate Speed from RPM (Clutch locked assumption)
     if (this.state.gear > 0 && currentRatio > 0) {
-      const theoreticalSpeed = (this.state.rpm * PHYSICS_CONSTANTS.WHEEL_CIRCUMFERENCE) / 
+      const theoreticalSpeed = (this.state.rpm * PHYSICS_CONSTANTS.WHEEL_CIRCUMFERENCE) /
                                (60 * currentRatio * PHYSICS_CONSTANTS.FINAL_DRIVE);
       // Lag speed behind theoretical to simulate inertia
       // Apply gripModifier to the inertia factor (traction affects how fast we can apply power)
