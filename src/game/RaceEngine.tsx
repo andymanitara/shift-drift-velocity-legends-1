@@ -359,65 +359,64 @@ export function RaceEngine() {
       }
       ctx.restore();
       // --- GHOST CAR RENDERING ---
-      if (ghostTelemetry && ghostTelemetry.length > 0 && launchEnabled) {
-        const raceTime = now - physics.state.startTime;
-        // GHOST VISIBILITY RULE:
-        // Invisible at start. Fades in after 1.5s.
-        let ghostAlpha = 0;
-        if (raceTime > 1500) {
-            ghostAlpha = Math.min(0.6, (raceTime - 1500) / 1000); // Fade to 0.6 over 1s
-        }
-        if (ghostAlpha > 0) {
-            let ghostDist = 0;
-            // Calculate Ghost Distance
-            if (raceTime > 0) {
-                const lastPt = ghostTelemetry[ghostTelemetry.length - 1];
-                if (raceTime >= lastPt.t) {
+      if (ghostTelemetry && ghostTelemetry.length > 0) {
+        // If race hasn't started (startTime is 0), raceTime is 0.
+        // Otherwise, it's time elapsed since start.
+        const raceTime = physics.state.startTime > 0 ? now - physics.state.startTime : 0;
+        // Always visible (slightly transparent to distinguish from player)
+        const ghostAlpha = 0.6;
+        let ghostDist = 0;
+        // Calculate Ghost Distance
+        if (raceTime > 0) {
+            const lastPt = ghostTelemetry[ghostTelemetry.length - 1];
+            if (raceTime >= lastPt.t) {
+                ghostDist = lastPt.d;
+            } else {
+                const nextIdx = ghostTelemetry.findIndex(p => p.t >= raceTime);
+                if (nextIdx === 0) {
+                    ghostDist = ghostTelemetry[0].d;
+                } else if (nextIdx !== -1) {
+                    const prev = ghostTelemetry[nextIdx - 1];
+                    const next = ghostTelemetry[nextIdx];
+                    const ratio = (raceTime - prev.t) / (next.t - prev.t);
+                    ghostDist = prev.d + (next.d - prev.d) * ratio;
+                } else {
                     ghostDist = lastPt.d;
-                } else {
-                    const nextIdx = ghostTelemetry.findIndex(p => p.t >= raceTime);
-                    if (nextIdx === 0) {
-                        ghostDist = ghostTelemetry[0].d;
-                    } else if (nextIdx !== -1) {
-                        const prev = ghostTelemetry[nextIdx - 1];
-                        const next = ghostTelemetry[nextIdx];
-                        const ratio = (raceTime - prev.t) / (next.t - prev.t);
-                        ghostDist = prev.d + (next.d - prev.d) * ratio;
-                    } else {
-                        ghostDist = lastPt.d;
-                    }
                 }
             }
-            // Calculate Ghost Screen Position
-            // Ghost is in Right Lane
-            const ghostX = centerX + LANE_WIDTH / 2;
-            const ghostScreenY = playerScreenY + (physics.state.distance - ghostDist) * PIXELS_PER_METER;
-            // Only draw if on screen
-            if (ghostScreenY > -CAR_HEIGHT && ghostScreenY < canvas.height + CAR_HEIGHT) {
-                ctx.save();
-                ctx.globalAlpha = ghostAlpha;
-                // Draw Ghost
-                if (assetsRef.current.ghostCar) {
-                    ctx.drawImage(
-                        assetsRef.current.ghostCar,
-                        ghostX - CAR_WIDTH/2,
-                        ghostScreenY - CAR_HEIGHT/2,
-                        CAR_WIDTH,
-                        CAR_HEIGHT
-                    );
-                } else {
-                    drawCarFallback(ctx, ghostX, ghostScreenY, CAR_WIDTH, CAR_HEIGHT, { ...ghostCarStyle, color: '#fff' });
-                }
-                // Name Tag
-                if (opponentName) {
-                    ctx.globalAlpha = ghostAlpha + 0.2;
-                    ctx.fillStyle = '#fff';
-                    ctx.font = 'bold 12px monospace';
-                    ctx.textAlign = 'center';
-                    ctx.fillText(opponentName, ghostX, ghostScreenY - CAR_HEIGHT/2 - 10);
-                }
-                ctx.restore();
+        } else {
+            // At start line
+            ghostDist = 0;
+        }
+        // Calculate Ghost Screen Position
+        // Ghost is in Right Lane
+        const ghostX = centerX + LANE_WIDTH / 2;
+        const ghostScreenY = playerScreenY + (physics.state.distance - ghostDist) * PIXELS_PER_METER;
+        // Only draw if on screen
+        if (ghostScreenY > -CAR_HEIGHT && ghostScreenY < canvas.height + CAR_HEIGHT) {
+            ctx.save();
+            ctx.globalAlpha = ghostAlpha;
+            // Draw Ghost
+            if (assetsRef.current.ghostCar) {
+                ctx.drawImage(
+                    assetsRef.current.ghostCar,
+                    ghostX - CAR_WIDTH/2,
+                    ghostScreenY - CAR_HEIGHT/2,
+                    CAR_WIDTH,
+                    CAR_HEIGHT
+                );
+            } else {
+                drawCarFallback(ctx, ghostX, ghostScreenY, CAR_WIDTH, CAR_HEIGHT, { ...ghostCarStyle, color: '#fff' });
             }
+            // Name Tag
+            if (opponentName) {
+                ctx.globalAlpha = ghostAlpha + 0.2;
+                ctx.fillStyle = '#fff';
+                ctx.font = 'bold 12px monospace';
+                ctx.textAlign = 'center';
+                ctx.fillText(opponentName, ghostX, ghostScreenY - CAR_HEIGHT/2 - 10);
+            }
+            ctx.restore();
         }
       }
       // --- PLAYER CAR RENDERING ---
@@ -547,7 +546,7 @@ export function RaceEngine() {
               {countdown}
             </span>
             {opponentName && (
-                <motion.span 
+                <motion.span
                     initial={{ opacity: 0, y: 20 }}
                     animate={{ opacity: 1, y: 0 }}
                     className="text-2xl font-display italic text-white mt-4 drop-shadow-md"
@@ -563,11 +562,11 @@ export function RaceEngine() {
 }
 // Fallback renderer (Simple 2D Rectangle)
 function drawCarFallback(
-    ctx: CanvasRenderingContext2D, 
-    x: number, 
-    y: number, 
-    w: number, 
-    h: number, 
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
     style: CarStyle
 ) {
     const hw = w/2;
@@ -585,6 +584,7 @@ function drawCarFallback(
     ctx.fillStyle = '#fff';
     ctx.fillRect(x - hw + 5, y - hh + 2, 10, 5);
     ctx.fillRect(x + hw - 15, y - hh + 2, 10, 5);
+    // Tail Lights
     ctx.fillStyle = '#cc0000';
     ctx.fillRect(x - hw + 5, y + hh - 5, 10, 3);
     ctx.fillRect(x + hw - 15, y + hh - 5, 10, 3);
