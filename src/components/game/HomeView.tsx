@@ -154,12 +154,12 @@ export function HomeView() {
       {/* Main Content - CTAs */}
       <main className="flex-1 flex flex-col items-center justify-center relative z-20 px-6 gap-6 w-full max-w-md mx-auto">
         {/* Quick Race - Primary CTA */}
-        <motion.div 
+        <motion.div
           initial={{ scale: 0.9, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
           className="w-full"
         >
-          <Button 
+          <Button
             onClick={handleStart}
             disabled={startingRace}
             className="w-full h-24 text-2xl font-display italic uppercase tracking-widest btn-primary shadow-glow"
@@ -184,7 +184,7 @@ export function HomeView() {
                 animate={{ x: 0, opacity: 1 }}
                 transition={{ delay: 0.1 }}
             >
-                <Button 
+                <Button
                     onClick={handleDaily}
                     disabled={startingRace || !isTutorialComplete}
                     variant="outline"
@@ -212,7 +212,7 @@ export function HomeView() {
                 animate={{ x: 0, opacity: 1 }}
                 transition={{ delay: 0.2 }}
             >
-                <Button 
+                <Button
                     onClick={() => setGameState('LEADERBOARD')}
                     variant="outline"
                     className="w-full h-20 border-gray-600 bg-gray-800 hover:bg-gray-700 text-white flex flex-col items-center justify-center gap-1"

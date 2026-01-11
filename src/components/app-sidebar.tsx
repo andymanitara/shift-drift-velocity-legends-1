@@ -1,3 +1,3 @@
-// This file is deprecated and should be deleted.
-// The application now uses AppLayout.tsx and HomeView.tsx for navigation.
+// This file is deprecated and will be removed in future versions.
+// The application now uses a mobile-first AppLayout without a sidebar.
 export {};
