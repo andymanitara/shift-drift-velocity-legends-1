@@ -3,7 +3,9 @@ import { ASSETS } from './assets';
 class AudioManager {
   private sounds: Map<string, Howl> = new Map();
   private engineId: number | null = null;
+  private skidId: number | null = null;
   private isMuted: boolean = false;
+  private isSkidding: boolean = false;
   constructor() {
     this.init();
   }
@@ -15,16 +17,25 @@ class AudioManager {
     this.sounds.set('finish', new Howl({ src: [ASSETS.SFX_FINISH], volume: 0.7 }));
     // Boost sound (reusing shift with higher pitch/rate)
     this.sounds.set('boost', new Howl({ src: [ASSETS.SFX_SHIFT_UP], volume: 0.8, rate: 1.5 }));
-    // Engine sounds need looping
-    this.sounds.set('engine_idle', new Howl({ 
-      src: [ASSETS.SFX_ENGINE_IDLE], 
+    // Turbo Flutter
+    this.sounds.set('turbo', new Howl({ src: [ASSETS.SFX_TURBO], volume: 0.4, rate: 1.2 }));
+    // Tire Squeal (Looping)
+    this.sounds.set('skid', new Howl({ 
+      src: [ASSETS.SFX_TIRE_SQUEAL], 
       loop: true, 
+      volume: 0, // Start silent
+      rate: 1.0 
+    }));
+    // Engine sounds need looping
+    this.sounds.set('engine_idle', new Howl({
+      src: [ASSETS.SFX_ENGINE_IDLE],
+      loop: true,
       volume: 0.3,
       rate: 1.0
     }));
-    this.sounds.set('engine_rev', new Howl({ 
-      src: [ASSETS.SFX_ENGINE_REV], 
-      loop: true, 
+    this.sounds.set('engine_rev', new Howl({
+      src: [ASSETS.SFX_ENGINE_REV],
+      loop: true,
       volume: 0.0, // Start silent, blend in
       rate: 1.0
     }));
@@ -39,6 +50,10 @@ class AudioManager {
     const sound = this.sounds.get(key);
     if (sound) {
       sound.play();
+      // Optionally play turbo on shift for extra flair
+      if (key === 'shift') {
+        this.playTurbo();
+      }
     }
   }
   public playBoost() {
@@ -46,6 +61,38 @@ class AudioManager {
     const sound = this.sounds.get('boost');
     if (sound) {
       sound.play();
+    }
+  }
+  public playTurbo() {
+    if (this.isMuted) return;
+    const sound = this.sounds.get('turbo');
+    if (sound) {
+      // Small random rate variation for realism
+      sound.rate(1.1 + Math.random() * 0.2);
+      sound.play();
+    }
+  }
+  public startSkid() {
+    if (this.isMuted || this.isSkidding) return;
+    const sound = this.sounds.get('skid');
+    if (sound) {
+      this.isSkidding = true;
+      if (this.skidId === null) {
+        this.skidId = sound.play();
+      }
+      // Fade in
+      sound.fade(sound.volume(), 0.4, 200, this.skidId);
+    }
+  }
+  public stopSkid() {
+    if (!this.isSkidding) return;
+    const sound = this.sounds.get('skid');
+    if (sound && this.skidId !== null) {
+      this.isSkidding = false;
+      // Fade out
+      sound.fade(sound.volume(), 0, 300, this.skidId);
+      // We don't stop() it completely to avoid overhead of restarting, 
+      // just fade to 0. It loops silently.
     }
   }
   public startEngine() {
@@ -82,9 +129,13 @@ class AudioManager {
   public stopEngine() {
     const idle = this.sounds.get('engine_idle');
     const rev = this.sounds.get('engine_rev');
+    const skid = this.sounds.get('skid');
     if (idle) idle.stop();
     if (rev) rev.stop();
+    if (skid) skid.stop();
     this.engineId = null;
+    this.skidId = null;
+    this.isSkidding = false;
   }
   public toggleMute() {
     this.isMuted = !this.isMuted;

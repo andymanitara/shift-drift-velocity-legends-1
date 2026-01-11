@@ -10,12 +10,29 @@ import { audioManager } from './AudioManager';
 import { CAR_STYLES, CarStyle } from './assets';
 import { loadImage, createPattern, getAsphaltTextureURI } from './CanvasUtils';
 import type { RunTelemetry } from '@shared/types';
+// --- PARTICLE SYSTEM TYPES ---
+interface Particle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  life: number;
+  maxLife: number;
+  size: number;
+  color: string;
+  type: 'SMOKE' | 'FLAME' | 'SPARK';
+  alpha: number;
+}
 export function RaceEngine() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const physicsRef = useRef(new PhysicsEngine());
   const telemetryRef = useRef<RunTelemetry>([]);
   const lastFeedbackIdRef = useRef(0);
   const skidMarksRef = useRef<{ d: number, x: number, alpha: number }[]>([]);
+  const particlesRef = useRef<Particle[]>([]);
+  // Track previous gears to detect shifts for FX
+  const lastGearRef = useRef<number>(0);
+  const lastGhostGearRef = useRef<number>(0);
   // Zustand selectors
   const gameState = useGameStore(s => s.gameState);
   const gameMode = useGameStore(s => s.gameMode);
@@ -101,6 +118,9 @@ export function RaceEngine() {
       physicsRef.current.state.gear = 0;
       telemetryRef.current = [];
       skidMarksRef.current = []; // Clear skids
+      particlesRef.current = []; // Clear particles
+      lastGearRef.current = 0;
+      lastGhostGearRef.current = 0;
       setLaunchEnabled(false);
       let count = 3;
       setCountdown(count);
@@ -126,11 +146,13 @@ export function RaceEngine() {
             physicsRef.current.reset();
             physicsRef.current.state.gear = 0;
             skidMarksRef.current = [];
+            particlesRef.current = [];
             setLaunchEnabled(false);
         }
     }
     return () => {
       audioManager.stopEngine();
+      audioManager.stopSkid();
     };
   }, [gameState, gameMode, setGameState, tutorialStep, dailyConfig]);
   // Tutorial Specific Countdown Trigger
@@ -160,6 +182,99 @@ export function RaceEngine() {
         return () => clearInterval(checkThrottle);
     }
   }, [gameMode, tutorialStep, setTutorialStep]);
+  // --- PARTICLE HELPERS ---
+  const spawnParticle = (
+    x: number, 
+    y: number, 
+    type: 'SMOKE' | 'FLAME' | 'SPARK', 
+    baseSpeed: number
+  ) => {
+    const angle = (Math.random() - 0.5) * 1.5; // Spread
+    let vx = Math.sin(angle) * 20;
+    let vy = baseSpeed; // Move with track/exhaust
+    let life = 1.0;
+    let size = 5;
+    let color = '#fff';
+    if (type === 'SMOKE') {
+        size = 10 + Math.random() * 10;
+        life = 0.5 + Math.random() * 0.5;
+        color = `rgba(200, 200, 200, ${0.2 + Math.random() * 0.3})`;
+        vx = (Math.random() - 0.5) * 30;
+        vy = baseSpeed + 50 + Math.random() * 50; // Move down faster than track
+    } else if (type === 'FLAME') {
+        size = 8 + Math.random() * 6;
+        life = 0.2 + Math.random() * 0.2;
+        const r = 255;
+        const g = 100 + Math.floor(Math.random() * 155);
+        color = `rgba(${r}, ${g}, 0, 0.8)`;
+        vx = (Math.random() - 0.5) * 10;
+        vy = baseSpeed + 150; // Shoot out fast
+    } else if (type === 'SPARK') {
+        size = 2;
+        life = 0.3;
+        color = '#ffff00';
+        vx = (Math.random() - 0.5) * 100;
+        vy = baseSpeed + (Math.random() - 0.5) * 100;
+    }
+    particlesRef.current.push({
+        x, y, vx, vy, life, maxLife: life, size, color, type, alpha: 1
+    });
+  };
+  const updateParticles = (dt: number) => {
+    for (let i = particlesRef.current.length - 1; i >= 0; i--) {
+        const p = particlesRef.current[i];
+        p.life -= dt;
+        if (p.life <= 0) {
+            particlesRef.current.splice(i, 1);
+            continue;
+        }
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        if (p.type === 'SMOKE') {
+            p.size += 20 * dt; // Expand
+            p.alpha = p.life / p.maxLife;
+        } else if (p.type === 'FLAME') {
+            p.size -= 10 * dt; // Shrink
+            p.alpha = p.life / p.maxLife;
+        }
+    }
+  };
+  const drawParticles = (ctx: CanvasRenderingContext2D) => {
+    ctx.save();
+    for (const p of particlesRef.current) {
+        ctx.globalAlpha = p.alpha;
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+    }
+    ctx.restore();
+  };
+  const drawHeadlights = (ctx: CanvasRenderingContext2D, x: number, y: number, angle: number = 0) => {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    // Create gradient for light beam
+    const grad = ctx.createLinearGradient(0, 0, 0, -300);
+    grad.addColorStop(0, 'rgba(255, 255, 255, 0.4)');
+    grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = grad;
+    // Left Beam
+    ctx.beginPath();
+    ctx.moveTo(-20, 0);
+    ctx.lineTo(-60, -300);
+    ctx.lineTo(10, -300);
+    ctx.lineTo(-10, 0);
+    ctx.fill();
+    // Right Beam
+    ctx.beginPath();
+    ctx.moveTo(20, 0);
+    ctx.lineTo(60, -300);
+    ctx.lineTo(-10, -300);
+    ctx.lineTo(10, 0);
+    ctx.fill();
+    ctx.restore();
+  };
   // Game Loop (Rendering & Physics)
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -196,8 +311,15 @@ export function RaceEngine() {
       // 2. Update Audio
       if (physics.state.blownEngine) {
         audioManager.stopEngine();
+        audioManager.stopSkid();
       } else {
         audioManager.updateEngine(physics.state.rpm);
+        // Skid Audio
+        if (physics.state.isSkidding && physics.state.speed > 5) {
+            audioManager.startSkid();
+        } else {
+            audioManager.stopSkid();
+        }
       }
       // Check for Boost Audio Trigger
       if (physics.state.feedback && physics.state.feedback.id > lastFeedbackIdRef.current) {
@@ -252,6 +374,7 @@ export function RaceEngine() {
       const playerScreenY = canvas.height * 0.7; // Fixed player Y position
       // Calculate Scroll Offset (World Y)
       const scrollY = physics.state.distance * PIXELS_PER_METER;
+      const trackSpeedPx = physics.state.speed * PIXELS_PER_METER;
       // --- TRACK RENDERING ---
       ctx.save();
       // Draw Grass/Dirt Sides
@@ -314,9 +437,9 @@ export function RaceEngine() {
               for(let c=0; c<cols; c++) {
                   ctx.fillStyle = (r+c)%2 === 0 ? '#fff' : '#000';
                   ctx.fillRect(
-                      trackLeft + c*checkSize,
-                      finishScreenY - (rows*checkSize)/2 + r*checkSize,
-                      checkSize,
+                      trackLeft + c*checkSize, 
+                      finishScreenY - (rows*checkSize)/2 + r*checkSize, 
+                      checkSize, 
                       checkSize
                   );
               }
@@ -360,40 +483,43 @@ export function RaceEngine() {
       ctx.restore();
       // --- GHOST CAR RENDERING ---
       if (ghostTelemetry && ghostTelemetry.length > 0) {
-        // If race hasn't started (startTime is 0), raceTime is 0.
-        // Otherwise, it's time elapsed since start.
         const raceTime = physics.state.startTime > 0 ? now - physics.state.startTime : 0;
-        // Always visible (slightly transparent to distinguish from player)
         const ghostAlpha = 0.6;
         let ghostDist = 0;
-        // Calculate Ghost Distance
+        let ghostGear = 0;
+        // Calculate Ghost Distance & Gear
         if (raceTime > 0) {
             const lastPt = ghostTelemetry[ghostTelemetry.length - 1];
             if (raceTime >= lastPt.t) {
                 ghostDist = lastPt.d;
+                ghostGear = lastPt.gear;
             } else {
                 const nextIdx = ghostTelemetry.findIndex(p => p.t >= raceTime);
                 if (nextIdx === 0) {
                     ghostDist = ghostTelemetry[0].d;
+                    ghostGear = ghostTelemetry[0].gear;
                 } else if (nextIdx !== -1) {
                     const prev = ghostTelemetry[nextIdx - 1];
                     const next = ghostTelemetry[nextIdx];
                     const ratio = (raceTime - prev.t) / (next.t - prev.t);
                     ghostDist = prev.d + (next.d - prev.d) * ratio;
+                    ghostGear = prev.gear;
                 } else {
                     ghostDist = lastPt.d;
+                    ghostGear = lastPt.gear;
                 }
             }
         } else {
-            // At start line
             ghostDist = 0;
+            ghostGear = 0;
         }
         // Calculate Ghost Screen Position
-        // Ghost is in Right Lane
         const ghostX = centerX + LANE_WIDTH / 2;
         const ghostScreenY = playerScreenY + (physics.state.distance - ghostDist) * PIXELS_PER_METER;
         // Only draw if on screen
-        if (ghostScreenY > -CAR_HEIGHT && ghostScreenY < canvas.height + CAR_HEIGHT) {
+        if (ghostScreenY > -CAR_HEIGHT - 300 && ghostScreenY < canvas.height + CAR_HEIGHT) {
+            // Draw Headlights
+            drawHeadlights(ctx, ghostX, ghostScreenY - CAR_HEIGHT/2 + 10);
             ctx.save();
             ctx.globalAlpha = ghostAlpha;
             // Draw Ghost
@@ -406,7 +532,9 @@ export function RaceEngine() {
                     CAR_HEIGHT
                 );
             } else {
-                drawCarFallback(ctx, ghostX, ghostScreenY, CAR_WIDTH, CAR_HEIGHT, { ...ghostCarStyle, color: '#fff' });
+                // Fallback
+                ctx.fillStyle = '#fff';
+                ctx.fillRect(ghostX - CAR_WIDTH/2, ghostScreenY - CAR_HEIGHT/2, CAR_WIDTH, CAR_HEIGHT);
             }
             // Name Tag
             if (opponentName) {
@@ -417,10 +545,15 @@ export function RaceEngine() {
                 ctx.fillText(opponentName, ghostX, ghostScreenY - CAR_HEIGHT/2 - 10);
             }
             ctx.restore();
+            // Ghost Exhaust Flames
+            if (ghostGear > lastGhostGearRef.current && ghostGear > 1) {
+                spawnParticle(ghostX - 15, ghostScreenY + CAR_HEIGHT/2, 'FLAME', trackSpeedPx);
+                spawnParticle(ghostX + 15, ghostScreenY + CAR_HEIGHT/2, 'FLAME', trackSpeedPx);
+            }
+            lastGhostGearRef.current = ghostGear;
         }
       }
       // --- PLAYER CAR RENDERING ---
-      // Player is in Left Lane
       const playerX = centerX - LANE_WIDTH / 2;
       // Camera Shake (2D Translation)
       const shakeIntensity = (physics.state.speed / 50) + (physics.state.currentStreak * 1.0);
@@ -428,22 +561,19 @@ export function RaceEngine() {
       const shakeY = (Math.random() - 0.5) * shakeIntensity;
       ctx.save();
       ctx.translate(shakeX, shakeY);
-      // Exhaust Flames (Top Down)
-      if (physics.state.isShifting && physics.state.currentStreak > 0) {
-          const flameLen = 20 + (physics.state.currentStreak * 5);
-          ctx.fillStyle = `rgba(255, ${100 + Math.random()*100}, 0, 0.8)`;
-          // Left Exhaust
-          ctx.beginPath();
-          ctx.moveTo(playerX - 15, playerScreenY + CAR_HEIGHT/2);
-          ctx.lineTo(playerX - 15, playerScreenY + CAR_HEIGHT/2 + flameLen);
-          ctx.lineTo(playerX - 5, playerScreenY + CAR_HEIGHT/2);
-          ctx.fill();
-          // Right Exhaust
-          ctx.beginPath();
-          ctx.moveTo(playerX + 15, playerScreenY + CAR_HEIGHT/2);
-          ctx.lineTo(playerX + 15, playerScreenY + CAR_HEIGHT/2 + flameLen);
-          ctx.lineTo(playerX + 5, playerScreenY + CAR_HEIGHT/2);
-          ctx.fill();
+      // Draw Headlights
+      drawHeadlights(ctx, playerX, playerScreenY - CAR_HEIGHT/2 + 10);
+      // Player Exhaust Flames & Shift Logic
+      if (physics.state.gear > lastGearRef.current && physics.state.gear > 1) {
+          spawnParticle(playerX - 15, playerScreenY + CAR_HEIGHT/2, 'FLAME', trackSpeedPx);
+          spawnParticle(playerX + 15, playerScreenY + CAR_HEIGHT/2, 'FLAME', trackSpeedPx);
+      }
+      lastGearRef.current = physics.state.gear;
+      // Player Smoke (Skidding)
+      if (physics.state.isSkidding) {
+          // Spawn smoke at rear tires
+          if (Math.random() > 0.5) spawnParticle(playerX - 20, playerScreenY + CAR_HEIGHT/2 - 10, 'SMOKE', trackSpeedPx);
+          if (Math.random() > 0.5) spawnParticle(playerX + 20, playerScreenY + CAR_HEIGHT/2 - 10, 'SMOKE', trackSpeedPx);
       }
       // Draw Player Car
       if (assetsRef.current.playerCar) {
@@ -455,23 +585,20 @@ export function RaceEngine() {
               CAR_HEIGHT
           );
       } else {
-          drawCarFallback(ctx, playerX, playerScreenY, CAR_WIDTH, CAR_HEIGHT, playerCarStyle);
+          // Fallback
+          ctx.fillStyle = playerCarStyle.color;
+          ctx.fillRect(playerX - CAR_WIDTH/2, playerScreenY - CAR_HEIGHT/2, CAR_WIDTH, CAR_HEIGHT);
       }
       // Blown Engine Smoke
       if (physics.state.blownEngine) {
-          ctx.fillStyle = 'rgba(50, 50, 50, 0.6)';
-          for(let i=0; i<5; i++) {
-              ctx.beginPath();
-              ctx.arc(
-                  playerX + (Math.random() - 0.5) * 40,
-                  playerScreenY - 20 - Math.random() * 40,
-                  10 + Math.random() * 20,
-                  0, Math.PI * 2
-              );
-              ctx.fill();
+          if (Math.random() > 0.8) {
+              spawnParticle(playerX + (Math.random() - 0.5) * 20, playerScreenY - 40, 'SMOKE', trackSpeedPx * 0.5);
           }
       }
       ctx.restore(); // End Camera Shake
+      // --- PARTICLES RENDERING ---
+      updateParticles(dt);
+      drawParticles(ctx);
       // --- SPEED LINES ---
       if (physics.state.speed > 20) {
           const speedFactor = Math.min(1, (physics.state.speed - 20) / 80);
@@ -559,35 +686,6 @@ export function RaceEngine() {
       </AnimatePresence>
     </div>
   );
-}
-// Fallback renderer (Simple 2D Rectangle)
-function drawCarFallback(
-    ctx: CanvasRenderingContext2D,
-    x: number,
-    y: number,
-    w: number,
-    h: number,
-    style: CarStyle
-) {
-    const hw = w/2;
-    const hh = h/2;
-    // Shadow
-    ctx.fillStyle = 'rgba(0,0,0,0.3)';
-    ctx.fillRect(x - hw + 5, y - hh + 5, w, h);
-    // Body
-    ctx.fillStyle = style.color;
-    ctx.fillRect(x - hw, y - hh, w, h);
-    // Roof
-    ctx.fillStyle = '#111';
-    ctx.fillRect(x - hw + 5, y - hh + 30, w - 10, h - 50);
-    // Lights
-    ctx.fillStyle = '#fff';
-    ctx.fillRect(x - hw + 5, y - hh + 2, 10, 5);
-    ctx.fillRect(x + hw - 15, y - hh + 2, 10, 5);
-    // Tail Lights
-    ctx.fillStyle = '#cc0000';
-    ctx.fillRect(x - hw + 5, y + hh - 5, 10, 3);
-    ctx.fillRect(x + hw - 15, y + hh - 5, 10, 3);
 }
 function calculateGrade(timeMs: number): 'S' | 'A' | 'B' | 'C' {
   const seconds = timeMs / 1000;

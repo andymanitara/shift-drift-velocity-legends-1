@@ -102,6 +102,8 @@ export const ASSETS = {
   SFX_ENGINE_IDLE: 'https://assets.mixkit.co/active_storage/sfx/2572/2572-preview.mp3',
   SFX_ENGINE_REV: 'https://assets.mixkit.co/active_storage/sfx/2573/2573-preview.mp3',
   SFX_FINISH: 'https://assets.mixkit.co/active_storage/sfx/2000/2000-preview.mp3',
+  SFX_TIRE_SQUEAL: 'https://assets.mixkit.co/active_storage/sfx/2569/2569-preview.mp3', // Burnout/Skid
+  SFX_TURBO: 'https://assets.mixkit.co/active_storage/sfx/2575/2575-preview.mp3', // Turbo flutter
 };
 export interface CarStyle {
   name: string;
