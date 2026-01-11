@@ -16,6 +16,7 @@ export function HUD({ physics }: HUDProps) {
   const streakRef = useRef<HTMLDivElement>(null);
   const perfectZoneRef = useRef<HTMLDivElement>(null);
   const gasPedalRef = useRef<HTMLDivElement>(null);
+  const dangerOverlayRef = useRef<HTMLDivElement>(null);
   // We use a ref to track the last feedback ID to avoid re-triggering animations unnecessarily
   const lastFeedbackIdRef = useRef<number>(0);
   // Access game state for conditional rendering (Launch Zone)
@@ -105,6 +106,19 @@ export function HUD({ physics }: HUDProps) {
               if (textSpan) textSpan.style.transform = "translateY(-50%) scale(1)";
           }
       }
+      // Redline Danger Overlay
+      if (dangerOverlayRef.current) {
+          const ratio = state.redlineDuration / 3.0;
+          if (ratio > 0) {
+              // Opacity ramps up
+              dangerOverlayRef.current.style.opacity = Math.min(0.8, ratio).toString();
+              // Pulse intensity increases with danger
+              const pulse = 1 + Math.sin(Date.now() / 50) * 0.05 * ratio;
+              dangerOverlayRef.current.style.transform = `scale(${pulse})`;
+          } else {
+              dangerOverlayRef.current.style.opacity = '0';
+          }
+      }
       // Feedback System
       if (state.feedback && state.feedback.id > lastFeedbackIdRef.current) {
         lastFeedbackIdRef.current = state.feedback.id;
@@ -137,19 +151,24 @@ export function HUD({ physics }: HUDProps) {
     <div className="absolute inset-0 pointer-events-none select-none z-20 overflow-hidden">
       {/* Shift Light Overlay */}
       <div ref={shiftLightRef} className="absolute inset-0 bg-green-500 transition-opacity duration-75 opacity-0" />
+      {/* Redline Danger Overlay */}
+      <div 
+        ref={dangerOverlayRef} 
+        className="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_0%,rgba(220,38,38,0.8)_100%)] transition-opacity duration-75 opacity-0 z-10"
+      />
       {/* Dynamic Feedback Text */}
-      <div ref={feedbackRef} className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 text-4xl font-display font-bold italic tracking-wider drop-shadow-lg opacity-0 pointer-events-none whitespace-nowrap">
+      <div ref={feedbackRef} className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 text-4xl font-display font-bold italic tracking-wider drop-shadow-lg opacity-0 pointer-events-none whitespace-nowrap z-20">
         READY
       </div>
       {/* Streak Counter */}
       <div 
         ref={streakRef}
-        className="absolute top-[20%] left-1/2 -translate-x-1/2 -translate-y-1/2 text-5xl font-display font-bold italic text-neon-pink drop-shadow-[0_0_15px_rgba(255,0,60,0.8)] opacity-0 transition-opacity duration-300 pointer-events-none whitespace-nowrap"
+        className="absolute top-[20%] left-1/2 -translate-x-1/2 -translate-y-1/2 text-5xl font-display font-bold italic text-neon-pink drop-shadow-[0_0_15px_rgba(255,0,60,0.8)] opacity-0 transition-opacity duration-300 pointer-events-none whitespace-nowrap z-20"
       >
         STREAK x2
       </div>
       {/* Top Info */}
-      <div className="absolute top-0 left-0 right-0 flex justify-between px-4 pt-safe mt-4">
+      <div className="absolute top-0 left-0 right-0 flex justify-between px-4 pt-safe mt-4 z-20">
         <div className="flex flex-col">
             <span className="text-[10px] text-gray-400 uppercase tracking-widest font-bold">Dist</span>
             <span ref={distTextRef} className="text-xl font-mono font-bold text-white">0m</span>
@@ -160,19 +179,19 @@ export function HUD({ physics }: HUDProps) {
         </div>
       </div>
       {/* Center Gear - Minimal */}
-      <div className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center">
+      <div className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center z-20">
         <div className="w-24 h-24 rounded-full border-4 border-white/20 flex items-center justify-center bg-black/40 backdrop-blur-sm">
             <span ref={gearTextRef} className="text-6xl font-display font-bold text-white">N</span>
         </div>
         <span className="mt-2 text-[10px] text-gray-400 uppercase tracking-widest font-bold">Gear</span>
       </div>
       {/* Speed - Right Aligned */}
-      <div className="absolute top-1/3 right-12 -translate-y-1/2 text-right">
+      <div className="absolute top-1/3 right-12 -translate-y-1/2 text-right z-20">
          <span ref={speedTextRef} className="text-4xl font-display font-bold text-white block">0</span>
          <span className="text-xs text-gray-400 font-mono">KM/H</span>
       </div>
       {/* RPM Bar (Right Edge) */}
-      <div className="absolute right-0 top-0 bottom-0 w-4 bg-black/80 border-l border-white/10">
+      <div className="absolute right-0 top-0 bottom-0 w-4 bg-black/80 border-l border-white/10 z-20">
         {/* Launch Zone Marker (Blue/Green) - Only visible during countdown */}
         <div 
             ref={launchZoneRef}
@@ -209,12 +228,12 @@ export function HUD({ physics }: HUDProps) {
         />
       </div>
       {/* RPM Text */}
-      <div className="absolute bottom-40 right-8 text-right">
+      <div className="absolute bottom-40 right-8 text-right z-20">
         <span ref={rpmTextRef} className="text-xl font-mono text-gray-400">1000</span>
         <span className="text-[10px] text-gray-500 block">RPM</span>
       </div>
       {/* Gas Pedal Visual (Bottom Right - Thumb Optimized) */}
-      <div className="absolute bottom-0 right-0 pb-safe pr-4 mb-6">
+      <div className="absolute bottom-0 right-0 pb-safe pr-4 mb-6 z-20">
         <div 
             ref={gasPedalRef}
             className="w-28 h-36 border-2 border-white/20 bg-white/5 rounded-xl flex items-center justify-center backdrop-blur-sm transition-all duration-75"
@@ -223,7 +242,7 @@ export function HUD({ physics }: HUDProps) {
         </div>
       </div>
       {/* Shift Hint */}
-      <div className="absolute bottom-0 left-0 pb-safe pl-6 mb-12 text-white/30 text-xs font-mono max-w-[120px]">
+      <div className="absolute bottom-0 left-0 pb-safe pl-6 mb-12 text-white/30 text-xs font-mono max-w-[120px] z-20">
         TAP LEFT TO SHIFT
       </div>
     </div>

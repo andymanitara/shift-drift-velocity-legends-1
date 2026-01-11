@@ -64,16 +64,26 @@ export function GarageView() {
                     transition={{ type: "spring", stiffness: 300, damping: 30 }}
                     className="relative w-full flex flex-col items-center"
                 >
-                    {/* Car Render */}
+                    {/* Car Render with Float Animation */}
                     <div className="relative w-64 h-64 flex items-center justify-center">
-                        {/* Shadow */}
-                        <div className="absolute bottom-10 w-48 h-4 bg-black/60 blur-md rounded-[100%]" />
-                        {/* SVG Asset */}
-                        <img 
-                            src={currentStyle.svg} 
-                            alt={currentStyle.name}
-                            className={`w-full h-full object-contain drop-shadow-xl transition-all duration-500 ${!isUnlocked ? 'brightness-0 opacity-50' : ''}`}
+                        {/* Shadow - Scales inversely to float */}
+                        <motion.div 
+                            animate={{ scale: [1, 0.9, 1], opacity: [0.6, 0.4, 0.6] }}
+                            transition={{ duration: 4, ease: "easeInOut", repeat: Infinity }}
+                            className="absolute bottom-10 w-48 h-4 bg-black/60 blur-md rounded-[100%]" 
                         />
+                        {/* SVG Asset - Floats up and down */}
+                        <motion.div
+                            animate={{ y: [0, -10, 0] }}
+                            transition={{ duration: 4, ease: "easeInOut", repeat: Infinity }}
+                            className="w-full h-full flex items-center justify-center"
+                        >
+                            <img 
+                                src={currentStyle.svg} 
+                                alt={currentStyle.name}
+                                className={`w-full h-full object-contain drop-shadow-xl transition-all duration-500 ${!isUnlocked ? 'brightness-0 opacity-50' : ''}`}
+                            />
+                        </motion.div>
                         {!isUnlocked && (
                             <div className="absolute inset-0 flex items-center justify-center">
                                 <Lock className="w-12 h-12 text-white/50" />

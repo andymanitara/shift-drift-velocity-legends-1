@@ -33,6 +33,12 @@ export function RaceEngine() {
   // Track previous gears to detect shifts for FX
   const lastGearRef = useRef<number>(0);
   const lastGhostGearRef = useRef<number>(0);
+  // Finishing State for Coasting Sequence
+  const finishingStateRef = useRef({
+    isFinishing: false,
+    finishTime: 0,
+    visualDistance: 0
+  });
   // Zustand selectors
   const gameState = useGameStore(s => s.gameState);
   const gameMode = useGameStore(s => s.gameMode);
@@ -112,6 +118,12 @@ export function RaceEngine() {
     } else {
       physicsRef.current.setModifiers({ gearWindowScale: 1.0 });
     }
+    // Reset Finishing State
+    finishingStateRef.current = {
+        isFinishing: false,
+        finishTime: 0,
+        visualDistance: 0
+    };
     // STANDARD RACE START
     if (gameState === 'COUNTDOWN' && gameMode !== 'TUTORIAL') {
       physicsRef.current.reset();
@@ -186,7 +198,7 @@ export function RaceEngine() {
   const spawnParticle = (
     x: number, 
     y: number, 
-    type: 'SMOKE' | 'FLAME' | 'SPARK', 
+    type: 'SMOKE' | 'FLAME' | 'SPARK',
     baseSpeed: number
   ) => {
     const angle = (Math.random() - 0.5) * 1.5; // Spread
@@ -341,12 +353,13 @@ export function RaceEngine() {
           lastTelemetryTime = now;
         }
       }
-      // 4. Check End Condition
+      // 4. Check End Condition & Handle Coasting
       if (physics.state.finished) {
-        if (gameState !== 'FINISHED') {
-            if (!physics.state.blownEngine) {
-                audioManager.playSfx('finish');
-            }
+        if (!finishingStateRef.current.isFinishing) {
+            // First frame of finish
+            finishingStateRef.current.isFinishing = true;
+            finishingStateRef.current.finishTime = now;
+            finishingStateRef.current.visualDistance = physics.state.distance;
             // Record final point
             telemetryRef.current.push({
                 t: physics.state.finishTime,
@@ -355,17 +368,42 @@ export function RaceEngine() {
                 gear: physics.state.gear,
                 d: physics.state.distance
             });
-            finishRace({
+            const stats = {
                 timeMs: physics.state.finishTime,
                 perfectShifts: physics.state.perfectShifts,
                 maxSpeed: physics.state.speed,
                 grade: physics.state.blownEngine ? null : calculateGrade(physics.state.finishTime),
                 telemetry: telemetryRef.current,
                 blownEngine: physics.state.blownEngine
-            });
+            };
+            if (physics.state.blownEngine) {
+                // Immediate stop for blown engine
+                audioManager.stopEngine();
+                audioManager.stopSkid();
+                finishRace(stats);
+                return; // Stop rendering immediately
+            } else {
+                // Coasting sequence
+                audioManager.playSfx('finish');
+                // Delay transition to results
+                setTimeout(() => {
+                    finishRace(stats);
+                }, 1500);
+            }
         }
-        return;
+        if (physics.state.blownEngine) return; // Should have returned above, but safety check
+        // Coasting Physics (Visual Only)
+        // Simulate coasting by incrementing visual distance based on decayed speed
+        const timeSinceFinish = (now - finishingStateRef.current.finishTime) / 1000;
+        const decay = Math.pow(0.95, timeSinceFinish); // Decaying speed factor
+        const currentVisualSpeed = physics.state.speed * decay;
+        finishingStateRef.current.visualDistance += currentVisualSpeed * dt;
       }
+      // Determine Render Distance
+      // Use physics distance normally, but switch to visual distance during coasting
+      const renderDistance = finishingStateRef.current.isFinishing 
+        ? finishingStateRef.current.visualDistance 
+        : physics.state.distance;
       // 5. Render - PURE 2D TOP-DOWN
       // Clear Screen
       ctx.fillStyle = '#111'; // Dark background
@@ -373,7 +411,7 @@ export function RaceEngine() {
       const centerX = canvas.width / 2;
       const playerScreenY = canvas.height * 0.7; // Fixed player Y position
       // Calculate Scroll Offset (World Y)
-      const scrollY = physics.state.distance * PIXELS_PER_METER;
+      const scrollY = renderDistance * PIXELS_PER_METER;
       const trackSpeedPx = physics.state.speed * PIXELS_PER_METER;
       // --- TRACK RENDERING ---
       ctx.save();
@@ -417,7 +455,7 @@ export function RaceEngine() {
       ctx.stroke();
       // Start Line
       const drawHorizontalLine = (distMeters: number, color: string, width: number) => {
-          const screenY = playerScreenY + (physics.state.distance - distMeters) * PIXELS_PER_METER;
+          const screenY = playerScreenY + (renderDistance - distMeters) * PIXELS_PER_METER;
           if (screenY > -50 && screenY < canvas.height + 50) {
               ctx.fillStyle = color;
               ctx.fillRect(trackLeft, screenY - width/2, TRACK_WIDTH, width);
@@ -427,7 +465,7 @@ export function RaceEngine() {
       drawHorizontalLine(0, '#fff', 10); // Start line at 0m
       // Draw Finish Line
       const finishDist = PHYSICS_CONSTANTS.TRACK_LENGTH;
-      const finishScreenY = playerScreenY + (physics.state.distance - finishDist) * PIXELS_PER_METER;
+      const finishScreenY = playerScreenY + (renderDistance - finishDist) * PIXELS_PER_METER;
       if (finishScreenY > -200 && finishScreenY < canvas.height + 200) {
           // Checkerboard pattern
           const checkSize = 20;
@@ -455,12 +493,12 @@ export function RaceEngine() {
           const playerX = centerX - LANE_WIDTH / 2;
           const tireOffset = 20;
           skidMarksRef.current.push({
-              d: physics.state.distance,
+              d: renderDistance,
               x: playerX - tireOffset,
               alpha: 1.0
           });
           skidMarksRef.current.push({
-              d: physics.state.distance,
+              d: renderDistance,
               x: playerX + tireOffset,
               alpha: 1.0
           });
@@ -470,7 +508,7 @@ export function RaceEngine() {
       ctx.fillStyle = '#111'; // Dark skid mark
       for (let i = 0; i < skidMarksRef.current.length; i++) {
           const mark = skidMarksRef.current[i];
-          const screenY = playerScreenY + (physics.state.distance - mark.d) * PIXELS_PER_METER;
+          const screenY = playerScreenY + (renderDistance - mark.d) * PIXELS_PER_METER;
           // Pruning & Visibility Check
           if (screenY > canvas.height + 100) {
               // Optimization: Could remove from array here, but for MVP just skip
@@ -515,7 +553,7 @@ export function RaceEngine() {
         }
         // Calculate Ghost Screen Position
         const ghostX = centerX + LANE_WIDTH / 2;
-        const ghostScreenY = playerScreenY + (physics.state.distance - ghostDist) * PIXELS_PER_METER;
+        const ghostScreenY = playerScreenY + (renderDistance - ghostDist) * PIXELS_PER_METER;
         // Only draw if on screen
         if (ghostScreenY > -CAR_HEIGHT - 300 && ghostScreenY < canvas.height + CAR_HEIGHT) {
             // Draw Headlights
@@ -673,7 +711,7 @@ export function RaceEngine() {
               {countdown}
             </span>
             {opponentName && (
-                <motion.span
+                <motion.span 
                     initial={{ opacity: 0, y: 20 }}
                     animate={{ opacity: 1, y: 0 }}
                     className="text-2xl font-display italic text-white mt-4 drop-shadow-md"
