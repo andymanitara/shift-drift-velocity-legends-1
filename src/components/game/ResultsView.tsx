@@ -1,11 +1,11 @@
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useEffect, useState, useRef, useMemo } from 'react';
 import { motion } from 'framer-motion';
 import { RotateCcw, Home, Share2, Award, Loader2, CheckCircle, Swords, AlertTriangle, Car, Link as LinkIcon, PlayCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { useGameStore } from '@/store/gameStore';
 import { useUserStore } from '@/store/userStore';
-import { LineChart, Line, ResponsiveContainer, YAxis } from 'recharts';
+import { LineChart, Line, ResponsiveContainer, YAxis, XAxis, Tooltip, Legend } from 'recharts';
 import confetti from 'canvas-confetti';
 import { toast } from 'sonner';
 export function ResultsView() {
@@ -78,7 +78,7 @@ export function ResultsView() {
   const handleShare = async () => {
     if (!lastRun) return;
     const time = (lastRun.timeMs / 1000).toFixed(3);
-    let text = lastRun.blownEngine 
+    let text = lastRun.blownEngine
         ? `I blew my engine in Velocity Legends! 💥🏎️`
         : `I just ran a ${time}s in Velocity Legends! Can you beat my time? 🏎️💨`;
     if (submittedGhostId) {
@@ -92,12 +92,29 @@ export function ResultsView() {
       toast.error("Failed to copy result");
     }
   };
+  // Prepare Chart Data
+  const chartData = useMemo(() => {
+    if (!lastRun) return [];
+    return lastRun.telemetry.map((p) => {
+      let ghostRpm: number | null = null;
+      if (ghostTelemetry && ghostTelemetry.length > 0) {
+        // Find closest point in ghost telemetry by time
+        const closest = ghostTelemetry.reduce((prev, curr) => 
+          Math.abs(curr.t - p.t) < Math.abs(prev.t - p.t) ? curr : prev
+        );
+        // Only map if within 200ms to avoid drawing lines for mismatched durations
+        if (Math.abs(closest.t - p.t) < 200) {
+            ghostRpm = closest.rpm;
+        }
+      }
+      return {
+        time: (p.t / 1000).toFixed(1),
+        playerRpm: Math.round(p.rpm),
+        ghostRpm: ghostRpm ? Math.round(ghostRpm) : null,
+      };
+    });
+  }, [lastRun, ghostTelemetry]);
   if (!lastRun) return null;
-  // Transform telemetry for chart
-  const chartData = lastRun.telemetry.map(p => ({
-    time: p.t,
-    rpm: p.rpm
-  }));
   const isWin = !lastRun.blownEngine && (lastRun.grade === 'S' || lastRun.grade === 'A');
   const isTutorial = gameMode === 'TUTORIAL';
   const isBlown = lastRun.blownEngine;
@@ -124,7 +141,7 @@ export function ResultsView() {
       <motion.div 
         initial={{ scale: 0.9, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
-        className="relative z-10 w-full max-w-md space-y-8"
+        className="relative z-10 w-full max-w-md space-y-6"
       >
         {/* Header Grade */}
         <div className="text-center space-y-2">
@@ -204,6 +221,48 @@ export function ResultsView() {
             </motion.div>
           )}
           <div className="h-px bg-white/10" />
+          {/* Telemetry Chart */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between text-xs text-muted-foreground uppercase">
+                <span>RPM Analysis</span>
+                <div className="flex gap-3">
+                    <span className="flex items-center gap-1"><div className="w-2 h-2 rounded-full bg-neon-blue" /> You</span>
+                    {ghostTelemetry && <span className="flex items-center gap-1"><div className="w-2 h-2 rounded-full bg-white/50" /> Opponent</span>}
+                </div>
+            </div>
+            <div className="h-32 w-full bg-black/20 rounded-lg border border-white/5 p-2">
+                <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={chartData}>
+                    <YAxis domain={[0, 9000]} hide />
+                    <XAxis dataKey="time" hide />
+                    <Tooltip 
+                        contentStyle={{ backgroundColor: '#111', border: '1px solid #333', fontSize: '10px' }}
+                        itemStyle={{ padding: 0 }}
+                        labelStyle={{ color: '#666', marginBottom: '2px' }}
+                    />
+                    <Line 
+                        type="monotone" 
+                        dataKey="playerRpm" 
+                        stroke={isBlown ? "#DC2626" : (isWin || isTutorial ? "#00F0FF" : "#FF003C")} 
+                        strokeWidth={2} 
+                        dot={false}
+                        name="Your RPM"
+                    />
+                    {ghostTelemetry && (
+                        <Line 
+                            type="monotone" 
+                            dataKey="ghostRpm" 
+                            stroke="rgba(255,255,255,0.5)" 
+                            strokeWidth={2} 
+                            strokeDasharray="4 4"
+                            dot={false}
+                            name="Opponent RPM"
+                        />
+                    )}
+                </LineChart>
+                </ResponsiveContainer>
+            </div>
+          </div>
           <div className="flex justify-between items-center">
             <div className="flex items-center gap-2">
               <Award className="w-5 h-5 text-neon-blue" />
@@ -222,21 +281,6 @@ export function ResultsView() {
                 {isTutorial ? 'LICENSE ACQUIRED • +500 CR' : `RESULT SAVED • +${gameMode === 'DAILY' ? '200' : '100'} CR`}
               </div>
             )}
-          </div>
-          {/* Mini Chart */}
-          <div className="h-24 w-full pt-4 opacity-50">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={chartData}>
-                <YAxis domain={[0, 9000]} hide />
-                <Line 
-                  type="monotone" 
-                  dataKey="rpm" 
-                  stroke={isBlown ? "#DC2626" : (isWin || isTutorial ? "#00F0FF" : "#FF003C")} 
-                  strokeWidth={2} 
-                  dot={false} 
-                />
-              </LineChart>
-            </ResponsiveContainer>
           </div>
         </Card>
         {/* Actions */}
