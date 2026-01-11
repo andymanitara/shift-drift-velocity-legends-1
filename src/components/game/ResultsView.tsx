@@ -36,7 +36,8 @@ export function ResultsView() {
           perfectShifts: lastRun.perfectShifts,
           maxSpeed: lastRun.maxSpeed
         },
-        mode: gameMode
+        mode: gameMode,
+        reactionTime: lastRun.reactionTime
       }).then((ghostId) => {
         if (ghostId) setSubmittedGhostId(ghostId);
         // Check for unlocks after submission completes
@@ -99,7 +100,7 @@ export function ResultsView() {
       let ghostRpm: number | null = null;
       if (ghostTelemetry && ghostTelemetry.length > 0) {
         // Find closest point in ghost telemetry by time
-        const closest = ghostTelemetry.reduce((prev, curr) => 
+        const closest = ghostTelemetry.reduce((prev, curr) =>
           Math.abs(curr.t - p.t) < Math.abs(prev.t - p.t) ? curr : prev
         );
         // Only map if within 200ms to avoid drawing lines for mismatched durations
@@ -138,14 +139,14 @@ export function ResultsView() {
       {/* Background Effects */}
       <div className="absolute inset-0 bg-gradient-to-b from-black via-background to-background z-0" />
       <div className={`absolute top-0 left-0 right-0 h-1/2 opacity-20 blur-3xl ${isBlown ? 'bg-red-600' : (isWin || isTutorial ? 'bg-neon-blue' : 'bg-neon-pink')}`} />
-      <motion.div 
+      <motion.div
         initial={{ scale: 0.9, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
         className="relative z-10 w-full max-w-md space-y-6"
       >
         {/* Header Grade */}
         <div className="text-center space-y-2">
-          <motion.div 
+          <motion.div
             initial={{ y: -20, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
             transition={{ delay: 0.2 }}
@@ -205,7 +206,7 @@ export function ResultsView() {
           </div>
           {/* Comparison Block */}
           {comparison && (
-            <motion.div 
+            <motion.div
                 initial={{ opacity: 0, height: 0 }}
                 animate={{ opacity: 1, height: 'auto' }}
                 className="bg-white/5 rounded-lg p-3 flex items-center justify-between border border-white/5"
@@ -235,25 +236,25 @@ export function ResultsView() {
                 <LineChart data={chartData}>
                     <YAxis domain={[0, 9000]} hide />
                     <XAxis dataKey="time" hide />
-                    <Tooltip 
+                    <Tooltip
                         contentStyle={{ backgroundColor: '#111', border: '1px solid #333', fontSize: '10px' }}
                         itemStyle={{ padding: 0 }}
                         labelStyle={{ color: '#666', marginBottom: '2px' }}
                     />
-                    <Line 
-                        type="monotone" 
-                        dataKey="playerRpm" 
-                        stroke={isBlown ? "#DC2626" : (isWin || isTutorial ? "#00F0FF" : "#FF003C")} 
-                        strokeWidth={2} 
+                    <Line
+                        type="monotone"
+                        dataKey="playerRpm"
+                        stroke={isBlown ? "#DC2626" : (isWin || isTutorial ? "#00F0FF" : "#FF003C")}
+                        strokeWidth={2}
                         dot={false}
                         name="Your RPM"
                     />
                     {ghostTelemetry && (
-                        <Line 
-                            type="monotone" 
-                            dataKey="ghostRpm" 
-                            stroke="rgba(255,255,255,0.5)" 
-                            strokeWidth={2} 
+                        <Line
+                            type="monotone"
+                            dataKey="ghostRpm"
+                            stroke="rgba(255,255,255,0.5)"
+                            strokeWidth={2}
                             strokeDasharray="4 4"
                             dot={false}
                             name="Opponent RPM"
@@ -278,7 +279,7 @@ export function ResultsView() {
               </div>
             ) : (
               <div className="text-xs text-green-500 font-mono">
-                {isTutorial ? 'LICENSE ACQUIRED • +500 CR' : `RESULT SAVED • +${gameMode === 'DAILY' ? '200' : '100'} CR`}
+                {isTutorial ? 'LICENSE ACQUIRED �� +500 CR' : `RESULT SAVED • +${gameMode === 'DAILY' ? '200' : '100'} CR`}
               </div>
             )}
           </div>
@@ -307,9 +308,9 @@ export function ResultsView() {
                 </Button>
               </div>
               {/* Watch Replay Button */}
-              <Button 
-                onClick={() => setGameState('REPLAY')} 
-                variant="outline" 
+              <Button
+                onClick={() => setGameState('REPLAY')}
+                variant="outline"
                 className="w-full h-12 border-neon-blue/30 bg-neon-blue/5 hover:bg-neon-blue/10 text-neon-blue"
               >
                 <PlayCircle className="mr-2 w-4 h-4" />

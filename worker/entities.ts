@@ -132,7 +132,8 @@ export class GhostEntity extends IndexedEntity<GhostData> {
     telemetry: [],
     vehicleId: "default",
     userId: "",
-    timeMs: 0
+    timeMs: 0,
+    reactionTime: 0
   };
   async saveGhost(data: GhostData): Promise<void> {
     await this.save(data);

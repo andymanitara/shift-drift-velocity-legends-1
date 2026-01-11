@@ -50,6 +50,7 @@ export interface RaceSubmission {
     maxSpeed: number;
   };
   mode?: 'QUICK' | 'DAILY' | 'RANKED' | 'TUTORIAL';
+  reactionTime?: number; // Time between Green Light and Launch
 }
 // Leaderboard
 export interface LeaderboardEntry {
@@ -60,6 +61,7 @@ export interface LeaderboardEntry {
   ghostId?: string;
   rank?: number; // Populated on retrieval
   trophyCount?: number;
+  reactionTime?: number;
 }
 // Ghost Data Storage
 export interface GhostData {
@@ -69,6 +71,7 @@ export interface GhostData {
   userId: string;
   timeMs: number;
   mode?: string;
+  reactionTime?: number;
 }
 // Daily Challenge Configuration
 export interface DailyChallengeConfig {

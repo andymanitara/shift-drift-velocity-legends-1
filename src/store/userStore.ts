@@ -72,8 +72,17 @@ export const useUserStore = create<UserStore>((set, get) => ({
       set({ user: sanitizeUser(res.user), isLoading: false });
       return res.ghostId;
     } catch (err) {
-      console.error('Submission failed:', err);
-      set({ error: 'Failed to submit race', isLoading: false });
+      let errorMessage = 'Failed to submit race';
+      if (err instanceof Response) {
+        try {
+          const data = await err.json();
+          if (data?.message) errorMessage = data.message;
+        } catch { /* ignore */ }
+      } else if (err instanceof Error) {
+        errorMessage = err.message;
+      }
+      console.error('Submission failed:', errorMessage);
+      set({ error: errorMessage, isLoading: false });
       return null;
     }
   },

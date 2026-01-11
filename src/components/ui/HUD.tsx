@@ -26,6 +26,7 @@ export function HUD({ physics, ghostTelemetry }: HUDProps) {
   const lastFeedbackIdRef = useRef<number>(0);
   // Access game state for conditional rendering (Launch Zone)
   const gameState = useGameStore(s => s.gameState);
+  const ghostReactionTime = useGameStore(s => s.ghostReactionTime);
   useEffect(() => {
     let rafId: number;
     const update = () => {
@@ -151,7 +152,8 @@ export function HUD({ physics, ghostTelemetry }: HUDProps) {
       if (ghostMarkerRef.current) {
           if (ghostTelemetry && ghostTelemetry.length > 0) {
               // Use raceStartTime for ghost sync
-              const ghostTime = state.raceStartTime > 0 ? performance.now() - state.raceStartTime : 0;
+              const timeSinceGreen = state.raceStartTime > 0 ? performance.now() - state.raceStartTime : 0;
+              const ghostTime = timeSinceGreen - (ghostReactionTime || 0);
               let ghostDist = 0;
               if (ghostTime <= 0) {
                   ghostDist = 0;
@@ -186,7 +188,7 @@ export function HUD({ physics, ghostTelemetry }: HUDProps) {
     };
     rafId = requestAnimationFrame(update);
     return () => cancelAnimationFrame(rafId);
-  }, [physics, ghostTelemetry]);
+  }, [physics, ghostTelemetry, ghostReactionTime]);
   // Toggle Launch Zone visibility based on game state
   useEffect(() => {
     if (launchZoneRef.current) {

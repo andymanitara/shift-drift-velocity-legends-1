@@ -49,6 +49,7 @@ export function RaceEngine() {
   const finishRace = useGameStore(s => s.finishRace);
   const ghostTelemetry = useGameStore(s => s.ghostTelemetry);
   const ghostVehicleId = useGameStore(s => s.ghostVehicleId);
+  const ghostReactionTime = useGameStore(s => s.ghostReactionTime);
   const opponentName = useGameStore(s => s.opponentName);
   const tutorialStep = useGameStore(s => s.tutorialStep);
   const setTutorialStep = useGameStore(s => s.setTutorialStep);
@@ -343,7 +344,7 @@ export function RaceEngine() {
       const dt = (perfNow - lastTime) / 1000;
       lastTime = perfNow;
       // --- REPLAY MODE LOGIC ---
-      if (gameState === 'REPLAY' && lastRun?.telemetry) {
+      if (gameState === 'REPLAY' && lastRun?.telemetry && lastRun.telemetry.length > 0) {
         const replayT = perfNow - replayStartTimeRef.current;
         const totalDuration = lastRun.telemetry[lastRun.telemetry.length - 1].t;
         // Loop Replay
@@ -354,7 +355,7 @@ export function RaceEngine() {
             skidMarksRef.current = [];
         }
         // Sync raceStartTime for HUD
-        physics.state.raceStartTime = perfNow - replayT;
+        physics.state.raceStartTime = replayStartTimeRef.current;
         // Interpolate Telemetry
         let currentPt = lastRun.telemetry[0];
         if (replayT > 0) {
@@ -413,7 +414,7 @@ export function RaceEngine() {
         }
         // 3. Record Telemetry
         if ((gameState === 'RACING' || (gameMode === 'TUTORIAL' && launchEnabled)) && !physics.state.finished) {
-            if (perfNow - lastTelemetryTime > 100) {
+            if (perfNow - lastTelemetryTime > 100 && physics.state.startTime > 0) {
             telemetryRef.current.push({
                 t: perfNow - physics.state.startTime,
                 rpm: physics.state.rpm,
@@ -432,20 +433,27 @@ export function RaceEngine() {
                 finishingStateRef.current.finishTime = perfNow;
                 finishingStateRef.current.visualDistance = physics.state.distance;
                 // Record final point
-                telemetryRef.current.push({
-                    t: finishingStateRef.current.finishTime,
-                    rpm: physics.state.rpm,
-                    speed: physics.state.speed,
-                    gear: physics.state.gear,
-                    d: physics.state.distance
-                });
+                // Ensure telemetry is not empty before accessing last element
+                const finalTelemetryTime = finishingStateRef.current.finishTime - physics.state.startTime;
+                if (telemetryRef.current.length === 0 || telemetryRef.current[telemetryRef.current.length - 1].t !== finalTelemetryTime) {
+                    telemetryRef.current.push({
+                        t: finalTelemetryTime,
+                        rpm: physics.state.rpm,
+                        speed: physics.state.speed,
+                        gear: physics.state.gear,
+                        d: physics.state.distance
+                    });
+                }
+                // Calculate Reaction Time
+                const reactionTime = Math.max(0, physics.state.startTime - physics.state.raceStartTime);
                 const stats = {
-                    timeMs: finishingStateRef.current.finishTime - physics.state.startTime,
+                    timeMs: telemetryRef.current.length > 0 ? telemetryRef.current[telemetryRef.current.length - 1].t : 0,
                     perfectShifts: physics.state.perfectShifts,
                     maxSpeed: physics.state.speed,
-                    grade: physics.state.blownEngine ? null : calculateGrade(finishingStateRef.current.finishTime - physics.state.startTime),
+                    grade: physics.state.blownEngine ? null : calculateGrade(telemetryRef.current.length > 0 ? telemetryRef.current[telemetryRef.current.length - 1].t : 0),
                     telemetry: telemetryRef.current,
-                    blownEngine: physics.state.blownEngine
+                    blownEngine: physics.state.blownEngine,
+                    reactionTime: reactionTime
                 };
                 if (physics.state.blownEngine) {
                     // Immediate stop for blown engine
@@ -600,7 +608,10 @@ export function RaceEngine() {
             ghostTime = perfNow - replayStartTimeRef.current;
         } else {
             // If race has started (green light), ghost moves.
-            ghostTime = physics.state.raceStartTime > 0 ? perfNow - physics.state.raceStartTime : 0;
+            // Use the global raceStartTime set in the countdown logic
+            // Apply Reaction Time Delay: Ghost waits at start line until reaction time passes
+            const timeSinceGreen = physics.state.raceStartTime > 0 ? (perfNow - physics.state.raceStartTime) : 0;
+            ghostTime = timeSinceGreen - (ghostReactionTime || 0);
         }
         const ghostAlpha = 0.6;
         let ghostDist = 0;
@@ -770,7 +781,7 @@ export function RaceEngine() {
         cancelAnimationFrame(rafId);
         window.removeEventListener('resize', handleResize);
     };
-  }, [gameState, finishRace, ghostTelemetry, opponentName, launchEnabled, gameMode, weather, playerCarStyle, ghostCarStyle, lastRun]);
+  }, [gameState, finishRace, ghostTelemetry, opponentName, launchEnabled, gameMode, weather, playerCarStyle, ghostCarStyle, lastRun, ghostReactionTime]);
   return (
     <div className="relative w-full h-full overflow-hidden bg-black">
       <canvas ref={canvasRef} className="block w-full h-full" />

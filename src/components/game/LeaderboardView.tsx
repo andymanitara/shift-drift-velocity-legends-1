@@ -40,7 +40,7 @@ export function LeaderboardView() {
       await audioManager.resumeContext();
       const ghostData = await api<GhostData>(`/api/ghost/${ghostId}`);
       if (ghostData && ghostData.telemetry) {
-        setupGhostRace(ghostData.telemetry, ghostData.vehicleId || 'default', username);
+        setupGhostRace(ghostData.telemetry, ghostData.vehicleId || 'default', username, ghostData.reactionTime);
         setGameMode('QUICK'); // Ghost races are technically quick races with an opponent
         startCountdown();
       } else {
@@ -104,8 +104,8 @@ export function LeaderboardView() {
                     transition={{ delay: index * 0.03 }}
                     className={`
                       flex items-center justify-between p-3 rounded-lg border backdrop-blur-sm
-                      ${entry.userId === currentUser?.id 
-                        ? 'bg-neon-blue/10 border-neon-blue/50 shadow-[0_0_10px_rgba(0,240,255,0.1)]' 
+                      ${entry.userId === currentUser?.id
+                        ? 'bg-neon-blue/10 border-neon-blue/50 shadow-[0_0_10px_rgba(0,240,255,0.1)]'
                         : 'bg-white/5 border-white/10 hover:bg-white/10'}
                     `}
                   >

@@ -9,6 +9,7 @@ interface RunStats {
   grade: 'S' | 'A' | 'B' | 'C' | null;
   telemetry: RunTelemetry;
   blownEngine?: boolean;
+  reactionTime: number;
 }
 interface GameStore {
   gameState: GameState;
@@ -19,6 +20,7 @@ interface GameStore {
   // Ghost Data
   ghostTelemetry: RunTelemetry | null;
   ghostVehicleId: string | null;
+  ghostReactionTime: number | null;
   opponentName: string | null;
   tutorialStep: number;
   // Actions
@@ -30,7 +32,7 @@ interface GameStore {
   setGameMode: (mode: GameMode) => void;
   toggleAudio: () => void;
   toggleHaptics: () => void;
-  setupGhostRace: (telemetry: RunTelemetry, vehicleId: string, name: string) => void;
+  setupGhostRace: (telemetry: RunTelemetry, vehicleId: string, name: string, reactionTime?: number) => void;
   clearGhost: () => void;
   setTutorialStep: (step: number) => void;
 }
@@ -42,6 +44,7 @@ export const useGameStore = create<GameStore>((set) => ({
   isHapticsEnabled: true,
   ghostTelemetry: null,
   ghostVehicleId: null,
+  ghostReactionTime: null,
   opponentName: null,
   tutorialStep: 0,
   startGame: () => set({ gameState: 'RACING' }),
@@ -54,20 +57,23 @@ export const useGameStore = create<GameStore>((set) => ({
     gameState: 'MENU',
     ghostTelemetry: null,
     ghostVehicleId: null,
+    ghostReactionTime: null,
     opponentName: null
   }),
   setGameState: (state) => set({ gameState: state }),
   setGameMode: (mode) => set({ gameMode: mode }),
   toggleAudio: () => set((state) => ({ isAudioEnabled: !state.isAudioEnabled })),
   toggleHaptics: () => set((state) => ({ isHapticsEnabled: !state.isHapticsEnabled })),
-  setupGhostRace: (telemetry, vehicleId, name) => set({
+  setupGhostRace: (telemetry, vehicleId, name, reactionTime = 0) => set({
     ghostTelemetry: telemetry,
     ghostVehicleId: vehicleId,
-    opponentName: name
+    opponentName: name,
+    ghostReactionTime: reactionTime
   }),
   clearGhost: () => set({
     ghostTelemetry: null,
     ghostVehicleId: null,
+    ghostReactionTime: null,
     opponentName: null
   }),
   setTutorialStep: (step) => set({ tutorialStep: step }),

@@ -125,7 +125,8 @@ export function userRoutes(app: Hono<{ Bindings: Env }>) {
       vehicleId: updatedUser.equippedCarId || 'default',
       userId: body.userId,
       timeMs: body.timeMs,
-      mode: body.mode || 'QUICK'
+      mode: body.mode || 'QUICK',
+      reactionTime: body.reactionTime || 0
     });
     // 3. Update Leaderboards
     const entry: LeaderboardEntry = {
@@ -134,7 +135,8 @@ export function userRoutes(app: Hono<{ Bindings: Env }>) {
       timeMs: body.timeMs,
       date: Date.now(),
       ghostId: ghostId,
-      trophyCount: updatedUser.trophies.length
+      trophyCount: updatedUser.trophies.length,
+      reactionTime: body.reactionTime || 0
     };
     if (body.mode === 'DAILY') {
       const dateStr = new Date().toISOString().split('T')[0];
