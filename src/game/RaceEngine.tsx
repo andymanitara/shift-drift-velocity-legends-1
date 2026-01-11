@@ -333,16 +333,18 @@ export function RaceEngine() {
     const LANE_WIDTH = TRACK_WIDTH / 2;
     const CAR_WIDTH = 60;
     const CAR_HEIGHT = 120;
-    const render = (now: number) => {
-      const dt = (now - lastTime) / 1000;
-      lastTime = now;
+    const render = (_now: number) => {
+      // Use performance.now() for consistent timing across physics and rendering
+      const perfNow = performance.now();
+      const dt = (perfNow - lastTime) / 1000;
+      lastTime = perfNow;
       // --- REPLAY MODE LOGIC ---
       if (gameState === 'REPLAY' && lastRun?.telemetry) {
-        const replayT = now - replayStartTimeRef.current;
+        const replayT = perfNow - replayStartTimeRef.current;
         const totalDuration = lastRun.telemetry[lastRun.telemetry.length - 1].t;
         // Loop Replay
         if (replayT > totalDuration + 2000) {
-            replayStartTimeRef.current = now;
+            replayStartTimeRef.current = perfNow;
             // Clear particles on loop
             particlesRef.current = [];
             skidMarksRef.current = [];
@@ -405,15 +407,15 @@ export function RaceEngine() {
         }
         // 3. Record Telemetry
         if ((gameState === 'RACING' || (gameMode === 'TUTORIAL' && launchEnabled)) && !physics.state.finished) {
-            if (now - lastTelemetryTime > 100) {
+            if (perfNow - lastTelemetryTime > 100) {
             telemetryRef.current.push({
-                t: now - physics.state.startTime,
+                t: perfNow - physics.state.startTime,
                 rpm: physics.state.rpm,
                 speed: physics.state.speed,
                 gear: physics.state.gear,
                 d: physics.state.distance
             });
-            lastTelemetryTime = now;
+            lastTelemetryTime = perfNow;
             }
         }
         // 4. Check End Condition & Handle Coasting
@@ -421,21 +423,21 @@ export function RaceEngine() {
             if (!finishingStateRef.current.isFinishing) {
                 // First frame of finish
                 finishingStateRef.current.isFinishing = true;
-                finishingStateRef.current.finishTime = now;
+                finishingStateRef.current.finishTime = perfNow;
                 finishingStateRef.current.visualDistance = physics.state.distance;
                 // Record final point
                 telemetryRef.current.push({
-                    t: physics.state.finishTime,
+                    t: finishingStateRef.current.finishTime,
                     rpm: physics.state.rpm,
                     speed: physics.state.speed,
                     gear: physics.state.gear,
                     d: physics.state.distance
                 });
                 const stats = {
-                    timeMs: physics.state.finishTime,
+                    timeMs: finishingStateRef.current.finishTime - physics.state.startTime,
                     perfectShifts: physics.state.perfectShifts,
                     maxSpeed: physics.state.speed,
-                    grade: physics.state.blownEngine ? null : calculateGrade(physics.state.finishTime),
+                    grade: physics.state.blownEngine ? null : calculateGrade(finishingStateRef.current.finishTime - physics.state.startTime),
                     telemetry: telemetryRef.current,
                     blownEngine: physics.state.blownEngine
                 };
@@ -457,7 +459,7 @@ export function RaceEngine() {
             if (physics.state.blownEngine) return; // Should have returned above, but safety check
             // Coasting Physics (Visual Only)
             // Simulate coasting by incrementing visual distance based on decayed speed
-            const timeSinceFinish = (now - finishingStateRef.current.finishTime) / 1000;
+            const timeSinceFinish = (perfNow - finishingStateRef.current.finishTime) / 1000;
             const decay = Math.pow(0.95, timeSinceFinish); // Decaying speed factor
             const currentVisualSpeed = physics.state.speed * decay;
             finishingStateRef.current.visualDistance += currentVisualSpeed * dt;
@@ -585,9 +587,9 @@ export function RaceEngine() {
       ctx.restore();
       // --- GHOST CAR RENDERING ---
       if (ghostTelemetry && ghostTelemetry.length > 0) {
-        const raceTime = gameState === 'REPLAY' 
-            ? now - replayStartTimeRef.current 
-            : (physics.state.startTime > 0 ? now - physics.state.startTime : 0);
+        const raceTime = gameState === 'REPLAY'
+            ? perfNow - replayStartTimeRef.current
+            : (physics.state.startTime > 0 ? Math.max(0, perfNow - physics.state.startTime) : 0);
         const ghostAlpha = 0.6;
         let ghostDist = 0;
         let ghostGear = 0;
