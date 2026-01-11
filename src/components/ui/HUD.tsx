@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { PhysicsEngine, PHYSICS_CONSTANTS } from '@/game/Physics';
 import { useGameStore } from '@/store/gameStore';
+import { getGhostStateAtTime } from '@/game/GhostUtils';
 import type { RunTelemetry } from '@shared/types';
 interface HUDProps {
   physics: React.MutableRefObject<PhysicsEngine>;
@@ -131,7 +132,7 @@ export function HUD({ physics, ghostTelemetry }: HUDProps) {
         if (feedbackRef.current) {
             feedbackRef.current.innerText = state.feedback.text;
             feedbackRef.current.className = `absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 text-4xl font-display font-bold italic tracking-wider drop-shadow-lg transition-all duration-500 scale-150 opacity-100 ${
-                state.feedback.type === 'positive' ? 'text-neon-blue' :
+                state.feedback.type === 'positive' ? 'text-neon-blue' : 
                 state.feedback.type === 'negative' ? 'text-red-500' : 'text-yellow-500'
             }`;
             // Reset animation after delay
@@ -154,29 +155,9 @@ export function HUD({ physics, ghostTelemetry }: HUDProps) {
               // Use raceStartTime for ghost sync
               const timeSinceGreen = state.raceStartTime > 0 ? performance.now() - state.raceStartTime : 0;
               const ghostTime = timeSinceGreen - (ghostReactionTime ?? 0);
-              let ghostDist = 0;
-              if (ghostTime <= 0) {
-                  ghostDist = 0;
-              } else {
-                  // Find interpolation point
-                  const lastPt = ghostTelemetry[ghostTelemetry.length - 1];
-                  if (ghostTime >= lastPt.t) {
-                      ghostDist = lastPt.d;
-                  } else {
-                      // Find segment
-                      for (let i = 0; i < ghostTelemetry.length - 1; i++) {
-                          if (ghostTime >= ghostTelemetry[i].t && ghostTime < ghostTelemetry[i+1].t) {
-                              const t0 = ghostTelemetry[i].t;
-                              const t1 = ghostTelemetry[i+1].t;
-                              const d0 = ghostTelemetry[i].d;
-                              const d1 = ghostTelemetry[i+1].d;
-                              const ratio = (ghostTime - t0) / (t1 - t0);
-                              ghostDist = d0 + (d1 - d0) * ratio;
-                              break;
-                          }
-                      }
-                  }
-              }
+              // Use shared utility
+              const ghostState = getGhostStateAtTime(ghostTelemetry, ghostTime);
+              const ghostDist = ghostState.d;
               const ghostProgress = Math.min(1, Math.max(0, ghostDist / PHYSICS_CONSTANTS.TRACK_LENGTH));
               ghostMarkerRef.current.style.bottom = `${ghostProgress * 100}%`;
               ghostMarkerRef.current.style.opacity = '1';
@@ -200,8 +181,8 @@ export function HUD({ physics, ghostTelemetry }: HUDProps) {
       {/* Shift Light Overlay */}
       <div ref={shiftLightRef} className="absolute inset-0 bg-green-500 transition-opacity duration-75 opacity-0" />
       {/* Redline Danger Overlay */}
-      <div
-        ref={dangerOverlayRef}
+      <div 
+        ref={dangerOverlayRef} 
         className="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_0%,rgba(220,38,38,0.8)_100%)] transition-opacity duration-75 opacity-0 z-10"
       />
       {/* Dynamic Feedback Text */}
@@ -209,7 +190,7 @@ export function HUD({ physics, ghostTelemetry }: HUDProps) {
         READY
       </div>
       {/* Streak Counter */}
-      <div
+      <div 
         ref={streakRef}
         className="absolute top-[20%] left-1/2 -translate-x-1/2 -translate-y-1/2 text-5xl font-display font-bold italic text-neon-pink drop-shadow-[0_0_15px_rgba(255,0,60,0.8)] opacity-0 transition-opacity duration-300 pointer-events-none whitespace-nowrap z-20"
       >
@@ -222,13 +203,13 @@ export function HUD({ physics, ghostTelemetry }: HUDProps) {
         {/* Start Line Marker */}
         <div className="absolute bottom-0 w-4 h-0.5 bg-white/50" />
         {/* Ghost Marker (Hollow) */}
-        <div
+        <div 
             ref={ghostMarkerRef}
             className="absolute w-3 h-3 rounded-full border-2 border-white/60 bg-transparent -ml-[0.5px] transition-opacity duration-200"
             style={{ bottom: '0%', left: '50%', transform: 'translate(-50%, 50%)' }}
         />
         {/* Player Marker (Solid) */}
-        <div
+        <div 
             ref={playerMarkerRef}
             className="absolute w-3 h-3 rounded-full bg-neon-blue shadow-[0_0_8px_rgba(0,240,255,0.8)] -ml-[0.5px]"
             style={{ bottom: '0%', left: '50%', transform: 'translate(-50%, 50%)' }}
@@ -260,10 +241,10 @@ export function HUD({ physics, ghostTelemetry }: HUDProps) {
       {/* RPM Bar (Right Edge) */}
       <div className="absolute right-0 top-0 bottom-0 w-4 bg-black/80 border-l border-white/10 z-20">
         {/* Launch Zone Marker (Blue/Green) - Only visible during countdown */}
-        <div
+        <div 
             ref={launchZoneRef}
             className="absolute w-full bg-blue-500/50 transition-all duration-300"
-            style={{
+            style={{ 
                 bottom: `${(PHYSICS_CONSTANTS.LAUNCH_WINDOW_MIN / PHYSICS_CONSTANTS.MAX_RPM) * 100}%`,
                 height: `${((PHYSICS_CONSTANTS.LAUNCH_WINDOW_MAX - PHYSICS_CONSTANTS.LAUNCH_WINDOW_MIN) / PHYSICS_CONSTANTS.MAX_RPM) * 100}%`,
                 opacity: 0
@@ -272,24 +253,24 @@ export function HUD({ physics, ghostTelemetry }: HUDProps) {
             <span className="absolute right-6 top-1/2 -translate-y-1/2 text-[8px] text-blue-400 font-bold whitespace-nowrap tracking-widest transition-transform duration-75">LAUNCH</span>
         </div>
         {/* Perfect Zone Marker (Green) - Dynamic Ref */}
-        <div
+        <div 
             ref={perfectZoneRef}
             className="absolute w-full bg-green-900/50 transition-all duration-300"
-            style={{
+            style={{ 
                 bottom: '0%', // Set by JS
                 height: '0%'  // Set by JS
             }}
         />
         {/* Redline Marker (Red) */}
-        <div
+        <div 
             className="absolute w-full bg-red-900/50 top-0"
-            style={{
+            style={{ 
                 height: `${((PHYSICS_CONSTANTS.MAX_RPM - PHYSICS_CONSTANTS.REDLINE_RPM) / PHYSICS_CONSTANTS.MAX_RPM) * 100}%`
             }}
         />
         {/* The Bar */}
-        <div
-            ref={rpmBarRef}
+        <div 
+            ref={rpmBarRef} 
             className="absolute bottom-0 left-0 right-0 bg-white transition-all duration-75 ease-linear"
             style={{ height: '0%' }}
         />
@@ -301,7 +282,7 @@ export function HUD({ physics, ghostTelemetry }: HUDProps) {
       </div>
       {/* Gas Pedal Visual (Bottom Right - Thumb Optimized) */}
       <div className="absolute bottom-0 right-0 pb-safe pr-4 mb-6 z-20">
-        <div
+        <div 
             ref={gasPedalRef}
             className="w-28 h-36 border-2 border-white/20 bg-white/5 rounded-xl flex items-center justify-center backdrop-blur-sm transition-all duration-75"
         >

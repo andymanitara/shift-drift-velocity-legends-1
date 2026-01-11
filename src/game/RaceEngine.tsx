@@ -7,10 +7,11 @@ import { TutorialOverlay } from '@/components/game/TutorialOverlay';
 import { useGameStore } from '@/store/gameStore';
 import { useUserStore } from '@/store/userStore';
 import { audioManager } from './AudioManager';
-import { CAR_STYLES, CarStyle } from './assets';
+import { CAR_STYLES } from './assets';
 import { loadImage, createPattern, getAsphaltTextureURI } from './CanvasUtils';
+import { getGhostStateAtTime } from '@/game/GhostUtils';
 import type { RunTelemetry } from '@shared/types';
-import { RotateCcw, X, PlayCircle } from 'lucide-react';
+import { X, PlayCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 // --- PARTICLE SYSTEM TYPES ---
 interface Particle {
@@ -22,8 +23,10 @@ interface Particle {
   maxLife: number;
   size: number;
   color: string;
-  type: 'SMOKE' | 'FLAME' | 'SPARK';
+  type: 'SMOKE' | 'FLAME' | 'SPARK' | 'CONFETTI';
   alpha: number;
+  rotation?: number;
+  rotationSpeed?: number;
 }
 export function RaceEngine() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -221,7 +224,7 @@ export function RaceEngine() {
   const spawnParticle = (
     x: number,
     y: number,
-    type: 'SMOKE' | 'FLAME' | 'SPARK',
+    type: 'SMOKE' | 'FLAME' | 'SPARK' | 'CONFETTI',
     baseSpeed: number
   ) => {
     const angle = (Math.random() - 0.5) * 1.5; // Spread
@@ -230,6 +233,8 @@ export function RaceEngine() {
     let life = 1.0;
     let size = 5;
     let color = '#fff';
+    let rotation = 0;
+    let rotationSpeed = 0;
     if (type === 'SMOKE') {
         size = 10 + Math.random() * 10;
         life = 0.5 + Math.random() * 0.5;
@@ -250,9 +255,18 @@ export function RaceEngine() {
         color = '#ffff00';
         vx = (Math.random() - 0.5) * 100;
         vy = baseSpeed + (Math.random() - 0.5) * 100;
+    } else if (type === 'CONFETTI') {
+        size = 4 + Math.random() * 4;
+        life = 2.0 + Math.random() * 1.0;
+        const colors = ['#00F0FF', '#FF003C', '#FFFF00', '#FFFFFF', '#00FF00'];
+        color = colors[Math.floor(Math.random() * colors.length)];
+        vx = (Math.random() - 0.5) * 200; // Explode out
+        vy = (Math.random() - 0.5) * 200;
+        rotation = Math.random() * 360;
+        rotationSpeed = (Math.random() - 0.5) * 10;
     }
     particlesRef.current.push({
-        x, y, vx, vy, life, maxLife: life, size, color, type, alpha: 1
+        x, y, vx, vy, life, maxLife: life, size, color, type, alpha: 1, rotation, rotationSpeed
     });
   };
   const updateParticles = (dt: number) => {
@@ -271,6 +285,11 @@ export function RaceEngine() {
         } else if (p.type === 'FLAME') {
             p.size -= 10 * dt; // Shrink
             p.alpha = p.life / p.maxLife;
+        } else if (p.type === 'CONFETTI') {
+            p.vy += 200 * dt; // Gravity
+            p.vx *= 0.95; // Air resistance
+            p.rotation = (p.rotation || 0) + (p.rotationSpeed || 0);
+            p.alpha = Math.min(1, p.life);
         }
     }
   };
@@ -279,9 +298,17 @@ export function RaceEngine() {
     for (const p of particlesRef.current) {
         ctx.globalAlpha = p.alpha;
         ctx.fillStyle = p.color;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-        ctx.fill();
+        if (p.type === 'CONFETTI') {
+            ctx.save();
+            ctx.translate(p.x, p.y);
+            ctx.rotate((p.rotation || 0) * Math.PI / 180);
+            ctx.fillRect(-p.size/2, -p.size/2, p.size, p.size);
+            ctx.restore();
+        } else {
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+            ctx.fill();
+        }
     }
     ctx.restore();
   };
@@ -356,30 +383,8 @@ export function RaceEngine() {
         }
         // Sync raceStartTime for HUD
         physics.state.raceStartTime = replayStartTimeRef.current;
-        // Interpolate Telemetry
-        let currentPt = lastRun.telemetry[0];
-        if (replayT > 0) {
-            // Find segment
-            // Simple linear scan (optimization: remember last index)
-            for (let i = 0; i < lastRun.telemetry.length - 1; i++) {
-                if (replayT >= lastRun.telemetry[i].t && replayT < lastRun.telemetry[i+1].t) {
-                    const p0 = lastRun.telemetry[i];
-                    const p1 = lastRun.telemetry[i+1];
-                    const ratio = (replayT - p0.t) / (p1.t - p0.t);
-                    currentPt = {
-                        t: replayT,
-                        rpm: p0.rpm + (p1.rpm - p0.rpm) * ratio,
-                        speed: p0.speed + (p1.speed - p0.speed) * ratio,
-                        gear: p0.gear, // Discrete
-                        d: p0.d + (p1.d - p0.d) * ratio
-                    };
-                    break;
-                }
-            }
-            if (replayT >= totalDuration) {
-                currentPt = lastRun.telemetry[lastRun.telemetry.length - 1];
-            }
-        }
+        // Interpolate Telemetry using shared utility
+        const currentPt = getGhostStateAtTime(lastRun.telemetry, replayT);
         // Update Physics State for Visuals
         physics.state.rpm = currentPt.rpm;
         physics.state.speed = currentPt.speed;
@@ -415,14 +420,14 @@ export function RaceEngine() {
         // 3. Record Telemetry
         if ((gameState === 'RACING' || (gameMode === 'TUTORIAL' && launchEnabled)) && !physics.state.finished) {
             if (perfNow - lastTelemetryTime > 100 && physics.state.startTime > 0) {
-            telemetryRef.current.push({
-                t: perfNow - physics.state.startTime,
-                rpm: physics.state.rpm,
-                speed: physics.state.speed,
-                gear: physics.state.gear,
-                d: physics.state.distance
-            });
-            lastTelemetryTime = perfNow;
+                telemetryRef.current.push({
+                    t: perfNow - physics.state.startTime,
+                    rpm: physics.state.rpm,
+                    speed: physics.state.speed,
+                    gear: physics.state.gear,
+                    d: physics.state.distance
+                });
+                lastTelemetryTime = perfNow;
             }
         }
         // 4. Check End Condition & Handle Coasting
@@ -435,6 +440,7 @@ export function RaceEngine() {
                 // Record final point
                 // Ensure telemetry is not empty before accessing last element
                 const finalTelemetryTime = finishingStateRef.current.finishTime - physics.state.startTime;
+                // Ensure we have at least one point and the last point matches exact finish time
                 if (telemetryRef.current.length === 0 || telemetryRef.current[telemetryRef.current.length - 1].t !== finalTelemetryTime) {
                     telemetryRef.current.push({
                         t: finalTelemetryTime,
@@ -444,15 +450,23 @@ export function RaceEngine() {
                         d: physics.state.distance
                     });
                 }
+                // Spawn Confetti
+                if (!physics.state.blownEngine) {
+                    const centerX = canvas.width / 2;
+                    for (let i = 0; i < 80; i++) {
+                        spawnParticle(centerX, canvas.height * 0.3, 'CONFETTI', 0);
+                    }
+                }
                 // Calculate Reaction Time
                 const reactionTime = Math.max(0, physics.state.startTime - physics.state.raceStartTime);
+                // Create stats object with CLONED telemetry to prevent reference mutation issues
                 const stats = {
                     timeMs: telemetryRef.current.length > 0 ? telemetryRef.current[telemetryRef.current.length - 1].t : 0,
                     perfectShifts: physics.state.perfectShifts,
-                    badShifts: physics.state.badShifts, // Added
+                    badShifts: physics.state.badShifts,
                     maxSpeed: physics.state.speed,
                     grade: physics.state.blownEngine ? null : calculateGrade(telemetryRef.current.length > 0 ? telemetryRef.current[telemetryRef.current.length - 1].t : 0),
-                    telemetry: telemetryRef.current,
+                    telemetry: [...telemetryRef.current], // Clone array
                     blownEngine: physics.state.blownEngine,
                     reactionTime: reactionTime
                 };
@@ -603,7 +617,6 @@ export function RaceEngine() {
       // --- GHOST CAR RENDERING ---
       if (ghostTelemetry && ghostTelemetry.length > 0) {
         // Calculate Ghost Time relative to Race Start (Green Light)
-        // If in Replay, use replay time. If Racing, use time since Green Light.
         let ghostTime = 0;
         if (gameState === 'REPLAY') {
             ghostTime = perfNow - replayStartTimeRef.current;
@@ -615,41 +628,10 @@ export function RaceEngine() {
             ghostTime = timeSinceGreen - (ghostReactionTime ?? 0);
         }
         const ghostAlpha = 0.6;
-        let ghostDist = 0;
-        let ghostGear = 0;
-        // Calculate Ghost Distance & Gear
-        if (ghostTime <= 0) {
-            ghostDist = 0;
-            ghostGear = 0;
-        } else {
-            const lastPt = ghostTelemetry[ghostTelemetry.length - 1];
-            if (ghostTime >= lastPt.t) {
-                ghostDist = lastPt.d;
-                ghostGear = lastPt.gear;
-            } else {
-                // Robust segment search
-                let found = false;
-                for (let i = 0; i < ghostTelemetry.length - 1; i++) {
-                    if (ghostTime >= ghostTelemetry[i].t && ghostTime < ghostTelemetry[i+1].t) {
-                        const t0 = ghostTelemetry[i].t;
-                        const t1 = ghostTelemetry[i+1].t;
-                        const d0 = ghostTelemetry[i].d;
-                        const d1 = ghostTelemetry[i+1].d;
-                        const ratio = (ghostTime - t0) / (t1 - t0);
-                        ghostDist = d0 + (d1 - d0) * ratio;
-                        ghostGear = ghostTelemetry[i].gear;
-                        found = true;
-                        break;
-                    }
-                }
-                if (!found) {
-                    // Fallback if time is within range but loop missed (shouldn't happen with sorted data)
-                    // or if it's before the first point (handled by <= 0 check usually, but just in case)
-                    ghostDist = ghostTelemetry[0].d;
-                    ghostGear = ghostTelemetry[0].gear;
-                }
-            }
-        }
+        // Use shared utility for interpolation
+        const ghostState = getGhostStateAtTime(ghostTelemetry, ghostTime);
+        const ghostDist = ghostState.d;
+        const ghostGear = ghostState.gear;
         // Calculate Ghost Screen Position
         const ghostX = centerX + LANE_WIDTH / 2;
         const ghostScreenY = playerScreenY + (renderDistance - ghostDist) * PIXELS_PER_METER;
@@ -807,7 +789,7 @@ export function RaceEngine() {
                 </div>
             </div>
             <div className="flex justify-center pointer-events-auto">
-                <Button
+                <Button 
                     onClick={() => setGameState('FINISHED')}
                     className="bg-red-500/20 hover:bg-red-500/40 text-red-500 border border-red-500/50 backdrop-blur-md"
                 >
@@ -830,7 +812,7 @@ export function RaceEngine() {
               {countdown}
             </span>
             {opponentName && (
-                <motion.span
+                <motion.span 
                     initial={{ opacity: 0, y: 20 }}
                     animate={{ opacity: 1, y: 0 }}
                     className="text-2xl font-display italic text-white mt-4 drop-shadow-md"
