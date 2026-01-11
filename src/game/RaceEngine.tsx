@@ -694,7 +694,7 @@ export function RaceEngine() {
   return (
     <div className="relative w-full h-full overflow-hidden bg-black">
       <canvas ref={canvasRef} className="block w-full h-full" />
-      <HUD physics={physicsRef} />
+      <HUD physics={physicsRef} ghostTelemetry={ghostTelemetry} />
       <InputController physics={physicsRef} />
       {gameMode === 'TUTORIAL' && <TutorialOverlay physics={physicsRef} />}
       <AnimatePresence>

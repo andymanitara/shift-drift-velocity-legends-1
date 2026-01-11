@@ -1,10 +1,12 @@
 import React, { useEffect, useRef } from 'react';
 import { PhysicsEngine, PHYSICS_CONSTANTS } from '@/game/Physics';
 import { useGameStore } from '@/store/gameStore';
+import type { RunTelemetry } from '@shared/types';
 interface HUDProps {
   physics: React.MutableRefObject<PhysicsEngine>;
+  ghostTelemetry?: RunTelemetry | null;
 }
-export function HUD({ physics }: HUDProps) {
+export function HUD({ physics, ghostTelemetry }: HUDProps) {
   const rpmBarRef = useRef<HTMLDivElement>(null);
   const rpmTextRef = useRef<HTMLDivElement>(null);
   const speedTextRef = useRef<HTMLDivElement>(null);
@@ -17,6 +19,9 @@ export function HUD({ physics }: HUDProps) {
   const perfectZoneRef = useRef<HTMLDivElement>(null);
   const gasPedalRef = useRef<HTMLDivElement>(null);
   const dangerOverlayRef = useRef<HTMLDivElement>(null);
+  // Progress Rail Refs
+  const playerMarkerRef = useRef<HTMLDivElement>(null);
+  const ghostMarkerRef = useRef<HTMLDivElement>(null);
   // We use a ref to track the last feedback ID to avoid re-triggering animations unnecessarily
   const lastFeedbackIdRef = useRef<number>(0);
   // Access game state for conditional rendering (Launch Zone)
@@ -136,11 +141,53 @@ export function HUD({ physics }: HUDProps) {
             }, 1000);
         }
       }
+      // --- RACE PROGRESS RAIL UPDATE ---
+      // Player Progress
+      if (playerMarkerRef.current) {
+          const playerProgress = Math.min(1, Math.max(0, state.distance / PHYSICS_CONSTANTS.TRACK_LENGTH));
+          playerMarkerRef.current.style.bottom = `${playerProgress * 100}%`;
+      }
+      // Ghost Progress
+      if (ghostMarkerRef.current) {
+          if (ghostTelemetry && ghostTelemetry.length > 0) {
+              const raceTime = state.startTime > 0 ? performance.now() - state.startTime : 0;
+              let ghostDist = 0;
+              if (raceTime <= 0) {
+                  ghostDist = 0;
+              } else {
+                  // Find interpolation point
+                  // Simple linear scan is efficient enough for small telemetry arrays (~200-300 points)
+                  // Optimization: Could store last index in a ref if needed, but this is fine for now.
+                  const lastPt = ghostTelemetry[ghostTelemetry.length - 1];
+                  if (raceTime >= lastPt.t) {
+                      ghostDist = lastPt.d;
+                  } else {
+                      // Find segment
+                      for (let i = 0; i < ghostTelemetry.length - 1; i++) {
+                          if (raceTime >= ghostTelemetry[i].t && raceTime < ghostTelemetry[i+1].t) {
+                              const t0 = ghostTelemetry[i].t;
+                              const t1 = ghostTelemetry[i+1].t;
+                              const d0 = ghostTelemetry[i].d;
+                              const d1 = ghostTelemetry[i+1].d;
+                              const ratio = (raceTime - t0) / (t1 - t0);
+                              ghostDist = d0 + (d1 - d0) * ratio;
+                              break;
+                          }
+                      }
+                  }
+              }
+              const ghostProgress = Math.min(1, Math.max(0, ghostDist / PHYSICS_CONSTANTS.TRACK_LENGTH));
+              ghostMarkerRef.current.style.bottom = `${ghostProgress * 100}%`;
+              ghostMarkerRef.current.style.opacity = '1';
+          } else {
+              ghostMarkerRef.current.style.opacity = '0';
+          }
+      }
       rafId = requestAnimationFrame(update);
     };
     rafId = requestAnimationFrame(update);
     return () => cancelAnimationFrame(rafId);
-  }, [physics]);
+  }, [physics, ghostTelemetry]);
   // Toggle Launch Zone visibility based on game state
   useEffect(() => {
     if (launchZoneRef.current) {
@@ -154,7 +201,7 @@ export function HUD({ physics }: HUDProps) {
       {/* Redline Danger Overlay */}
       <div 
         ref={dangerOverlayRef} 
-        className="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_0%,rgba(220,38,38,0.8)_100%)] transition-opacity duration-75 opacity-0 z-10"
+        className="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_0%,rgba(220,38,38,0.8)_100%)] transition-opacity duration-75 opacity-0 z-10" 
       />
       {/* Dynamic Feedback Text */}
       <div ref={feedbackRef} className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 text-4xl font-display font-bold italic tracking-wider drop-shadow-lg opacity-0 pointer-events-none whitespace-nowrap z-20">
@@ -167,8 +214,27 @@ export function HUD({ physics }: HUDProps) {
       >
         STREAK x2
       </div>
+      {/* --- RACE PROGRESS RAIL (LEFT SIDE) --- */}
+      <div className="absolute left-4 top-24 bottom-32 w-1.5 bg-white/10 rounded-full z-30 flex flex-col items-center">
+        {/* Finish Line Marker */}
+        <div className="absolute top-0 w-4 h-0.5 bg-white/50" />
+        {/* Start Line Marker */}
+        <div className="absolute bottom-0 w-4 h-0.5 bg-white/50" />
+        {/* Ghost Marker (Hollow) */}
+        <div 
+            ref={ghostMarkerRef}
+            className="absolute w-3 h-3 rounded-full border-2 border-white/60 bg-transparent -ml-[0.5px] transition-opacity duration-200"
+            style={{ bottom: '0%', left: '50%', transform: 'translate(-50%, 50%)' }}
+        />
+        {/* Player Marker (Solid) */}
+        <div 
+            ref={playerMarkerRef}
+            className="absolute w-3 h-3 rounded-full bg-neon-blue shadow-[0_0_8px_rgba(0,240,255,0.8)] -ml-[0.5px]"
+            style={{ bottom: '0%', left: '50%', transform: 'translate(-50%, 50%)' }}
+        />
+      </div>
       {/* Top Info */}
-      <div className="absolute top-0 left-0 right-0 flex justify-between px-4 pt-safe mt-4 z-20">
+      <div className="absolute top-0 left-0 right-0 flex justify-between px-4 pt-safe mt-4 z-20 pl-12"> {/* Added pl-12 to avoid overlap with rail */}
         <div className="flex flex-col">
             <span className="text-[10px] text-gray-400 uppercase tracking-widest font-bold">Dist</span>
             <span ref={distTextRef} className="text-xl font-mono font-bold text-white">0m</span>
