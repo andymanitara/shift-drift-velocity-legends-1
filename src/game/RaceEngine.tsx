@@ -449,6 +449,7 @@ export function RaceEngine() {
                 const stats = {
                     timeMs: telemetryRef.current.length > 0 ? telemetryRef.current[telemetryRef.current.length - 1].t : 0,
                     perfectShifts: physics.state.perfectShifts,
+                    badShifts: physics.state.badShifts, // Added
                     maxSpeed: physics.state.speed,
                     grade: physics.state.blownEngine ? null : calculateGrade(telemetryRef.current.length > 0 ? telemetryRef.current[telemetryRef.current.length - 1].t : 0),
                     telemetry: telemetryRef.current,

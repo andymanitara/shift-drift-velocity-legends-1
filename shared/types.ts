@@ -47,6 +47,7 @@ export interface RaceSubmission {
   telemetry: RunTelemetry;
   stats: {
     perfectShifts: number;
+    badShifts: number;
     maxSpeed: number;
   };
   mode?: 'QUICK' | 'DAILY' | 'RANKED' | 'TUTORIAL';

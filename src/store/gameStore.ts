@@ -5,6 +5,7 @@ export type GameMode = 'QUICK' | 'DAILY' | 'RANKED' | 'TUTORIAL';
 interface RunStats {
   timeMs: number;
   perfectShifts: number;
+  badShifts: number;
   maxSpeed: number;
   grade: 'S' | 'A' | 'B' | 'C' | null;
   telemetry: RunTelemetry;
